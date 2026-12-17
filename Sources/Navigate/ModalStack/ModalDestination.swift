@@ -35,6 +35,20 @@ private struct AlertDestinationModifier<D: NavigationDestination>: ViewModifier 
     }
 }
 
+private struct ConfirmationDialogDestinationModifier<D: NavigationDestination>: ViewModifier {
+    let destination: D.Type
+    let mapping: @MainActor (D) -> ConfirmationDialogContent
+
+    func body(content: Content) -> some View {
+        let closure = { @MainActor (anyDestination: ModalPathDestination) -> ConfirmationDialogContent in
+            mapping(anyDestination.unwrap())
+        }
+        content.transformPreference(ModalMappingPreferenceKey.self) { mapping in
+            mapping.confirmationDialogMapping[ObjectIdentifier(destination)] = closure
+		}
+	}
+}
+
 extension View {
     /// Registers the view to present as sheet or full screen cover for a `NavigationDestination` type in a `ModalStack`
     public func modalDestination<D: NavigationDestination, V: View>(
@@ -50,5 +64,13 @@ extension View {
         content: @MainActor @escaping (D) -> AlertContent
     ) -> some View {
         modifier(AlertDestinationModifier(destination: data, mapping: content))
+}
+
+    /// Registers the confirmation dialog to present for a `NavigationDestination` type in a `ModalStack`
+    public func confirmationDialogDestination<D: NavigationDestination>(
+        for data: D.Type,
+        content: @MainActor @escaping (D) -> ConfirmationDialogContent
+    ) -> some View {
+        modifier(ConfirmationDialogDestinationModifier(destination: data, mapping: content))
     }
 }

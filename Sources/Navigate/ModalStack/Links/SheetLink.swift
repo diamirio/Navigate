@@ -24,7 +24,7 @@ public struct SheetLink<Label: View>: View {
     
     public var body: some View {
         Button {
-            presentSheet(destination, .sheet, onDismiss)
+            presentSheet(destination, .sheet, onDismiss, nil)
         } label: {
             label
         }

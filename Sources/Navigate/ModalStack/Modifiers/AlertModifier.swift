@@ -14,7 +14,7 @@ struct AlertModifier: ViewModifier {
 
     let mapping: ModalMappingStorage
 
-    /// The alert on screen at this level
+    /// The alert or confirmation dialog on screen at this level
     @Binding
     var presentedDialog: ModalPathDestination?
 

@@ -10,7 +10,7 @@
 Simple navigation for SwiftUI
 
 ## Overview
-Navigate is a Swift navigation library that enables high-level modularization using `NavigationDestination` protocol. It introduces `ModalStack`, which works exactly like SwiftUI `NavigationStack` and allows you to display multiple **Sheets** and **FullScreenCovers** on top of each other, as well as **Alerts** on top of them.
+Navigate is a Swift navigation library that enables high-level modularization using `NavigationDestination` protocol. It introduces `ModalStack`, which works exactly like SwiftUI `NavigationStack` and allows you to display multiple **Sheets** and **FullScreenCovers** on top of each other, as well as **Alerts** and **Confirmation Dialogs** on top of them.
 
 ![Dismiss all animation with path binding.](./Sources/Navigate/Documentation.docc/Ressources/dismiss-all.gif)
 
@@ -137,8 +137,8 @@ extension View {
 
 ```
 
-## Alerts
-Alerts are part of the `ModalStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllModals` / your path binding control them like any other presentation.
+## Alerts and confirmation dialogs
+Alerts and confirmation dialogs are part of the `ModalStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllModals` / your path binding control them like any other presentation.
 
 Define them as `NavigationDestination`s and describe each one completely (title, actions and message) in **one** `switch`:
 
@@ -183,11 +183,14 @@ struct MyAlertDestinations: ViewModifier {
             .alertDestination(for: MyAlert.self) { alert in
                 alert.content(dismissAll: dismissAllModals)
             }
+            .confirmationDialogDestination(for: MyDialog.self) { dialog in
+                dialog.content() // returns a ConfirmationDialogContent
+            }
     }
 }
 ```
 
-Present them with `AlertLink` (convenience initializers work like the ones for `SheetLink`) or programmatically:
+Present them with `AlertLink` / `ConfirmationDialogLink` (convenience initializers work like the ones for `SheetLink`) or programmatically:
 
 ```swift
 AlertLink(destination: .deleteItem(name: "Feature B"), role: .destructive) {
@@ -197,11 +200,20 @@ AlertLink(destination: .deleteItem(name: "Feature B"), role: .destructive) {
 path.append(ModalPathDestination(MyAlert.logout, type: .alert))
 ```
 
-Changes of the path made in an alert action (e.g. `dismissAllModals()` or presenting a sheet) are applied once the alert finished its dismiss animation.
+A confirmation dialog shown as a popover (iPad, and iPhone since iOS 26) points at the `ConfirmationDialogLink` that presented it. A dialog you add to the path in code points at the whole screen or sheet, unless you give it an `anchor` and mark the view it belongs to with the same ID:
+
+```swift
+Button("Share") {
+    path.append(ModalPathDestination(MyDialog.share, type: .confirmationDialog, anchor: "share"))
+}
+.confirmationDialogAnchor("share")
+```
+
+Changes of the path made in an alert or dialog action (e.g. `dismissAllModals()` or presenting a sheet) are applied once the alert finished its dismiss animation.
 
 
 ## Available SwiftUI links
-Use the `NavigationLink`, `SheetLink`, `FullScreenCoverLink` and `AlertLink`
+Use the `NavigationLink`, `SheetLink`, `FullScreenCoverLink`, `AlertLink` and `ConfirmationDialogLink`
 
 ```swift
 List {
@@ -219,6 +231,10 @@ List {
 
     AlertLink(destination: .deleteItem(name: "Feature B")) {
         Text("Alert")
+    }
+
+    ConfirmationDialogLink(destination: .shareOptions) {
+        Text("Confirmation dialog")
     }
 }
 ```

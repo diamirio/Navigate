@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// A view that presents sheets, full screen covers and alerts stacked on top of each other,
+/// A view that presents sheets, full screen covers, alerts and confirmation dialogs stacked on top of each other,
 /// driven by a path of `ModalPathDestination`s.
 public struct ModalStack<Root: View>: View {
 	private let root: Root
@@ -24,7 +24,7 @@ public struct ModalStack<Root: View>: View {
 	@State
     private var mapping = ModalMappingStorage()
 
-    /// The path kept on screen while an alert performs its dismiss transition.
+    /// The path kept on screen while an alert / confirmation dialog performs its dismiss transition.
     /// UIKit ignores dismissing or presenting sheets during that transition, so changes of the path made
     /// in an alert action (e.g. `dismissAllModals`) are only rendered once the transition is finished.
     @State
@@ -36,6 +36,11 @@ public struct ModalStack<Root: View>: View {
     /// Duration of the system alert dismiss transition
     private static var alertDismissDuration: UInt64 { 450_000_000 }
 
+    /// Duration of the system confirmation dialog dismiss transition. Since iOS 26 the dialog is a popover, and when
+    /// it gets dismissed by a path change, SwiftUI reports the dismissal again at the end of its ~0.56 s transition.
+    /// That report must not reach the next dialog, so the path is held until then.
+    private static var confirmationDialogDismissDuration: UInt64 { 700_000_000 }
+
 	public init(path: Binding<[ModalPathDestination]>, @ViewBuilder _ root: () -> Root) {
 		self.externalPath = path
 		self.root = root()
@@ -46,8 +51,8 @@ public struct ModalStack<Root: View>: View {
 		self.root = root()
 	}
 	
-    private func presentSheet(_ destination: any NavigationDestination, type: ModalType, onDismiss: (() -> Void)?) {
-        path.wrappedValue.append(ModalPathDestination(destination, type: type, onDismiss: onDismiss))
+    private func presentSheet(_ destination: any NavigationDestination, type: ModalType, onDismiss: (() -> Void)?, anchor: AnyHashable?) {
+        path.wrappedValue.append(ModalPathDestination(destination, type: type, anchor: anchor, onDismiss: onDismiss))
     }
 	
 	private func dismissAll() {
@@ -68,23 +73,24 @@ public struct ModalStack<Root: View>: View {
         remove(item, at: idx)
     }
 
-    /// Alert got dismissed (by any of its actions, or because it left the path)
+    /// Alert / confirmation dialog got dismissed (by any of its actions, or because it left the path)
     private func dialogDidDismiss(_ item: ModalPathDestination, at idx: Int, renderedPath: [ModalPathDestination]) {
         // SwiftUI can report a dismissal multiple times, partly with outdated state. Handle it once.
         guard coordinator.markDismissed(item) else { return }
 
-        // Keep everything beneath the alert on screen until its dismiss transition finished
+        // Keep everything beneath the dialog on screen until its dismiss transition finished
         heldPath = Array(renderedPath.prefix(idx))
         coordinator.isHolding = true
         coordinator.releaseTask?.cancel()
+        let holdDuration = item.type == .confirmationDialog ? Self.confirmationDialogDismissDuration : Self.alertDismissDuration
         coordinator.releaseTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: Self.alertDismissDuration)
+            try? await Task.sleep(nanoseconds: holdDuration)
             guard !Task.isCancelled else { return }
             coordinator.isHolding = false
             heldPath = nil
         }
 
-        // SwiftUI also reports the dismissal while it updates the views, e.g. when the alert got replaced in the path.
+        // SwiftUI also reports the dismissal while it updates the views, e.g. when the dialog got replaced in the path.
         // The path binding can still return the previous path then, so remove the item once that update is finished.
         Task { @MainActor in
             remove(item, at: idx)
@@ -112,7 +118,7 @@ private final class DismissCoordinator {
 
     var releaseTask: Task<Void, Never>?
 
-    /// Whether the stack holds the path beneath a dismissed alert (`heldPath`)
+    /// Whether the stack holds the path beneath a dismissed dialog (`heldPath`)
     var isHolding = false
 
     /// Returns `false` if the dismissal of `item` was already handled
