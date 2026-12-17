@@ -10,7 +10,7 @@ Navigate is a small SwiftUI library that (1) lets you navigate by **values** fro
 `ModalStack`, which works like `NavigationStack` but for **sheets, full-screen covers,
 alerts and confirmation dialogs stacked on top of each other**, driven by a bindable path.
 
-Source of truth: `Sources/Navigate/`. Working sample app: `NavigateTesting/` (see
+Source of truth: `Sources/Navigate/`. Working sample app: [Navigate-Example](https://github.com/diamirio/Navigate-Example) (see
 `MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`, `ResolvedAlert.swift`).
 
 ## 1. Add the dependency
