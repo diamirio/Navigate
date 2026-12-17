@@ -18,7 +18,20 @@ enum MyDestination: NavigationDestination {
     
     var id: Self { self }
 }
-    
+
+enum MyAlert: NavigationDestination {
+    case deleteItem(name: String)
+    case logout
+
+    var id: Self { self }
+}
+
+enum MyDialog: NavigationDestination {
+    case shareOptions
+
+    var id: Self { self }
+}
+
 extension NavigationLink where Destination == Never {
     
     /// NavigationLink init for `Navigate` framework
@@ -52,3 +65,27 @@ extension FullScreenCoverLink {
     }
 }
 
+
+extension AlertLink {
+    /// AlertLink init for `Navigate` framework
+    /// - Parameters:
+    ///   - destination: The `MyAlert` to present
+    ///   - role: The role of the button presenting the alert
+    ///   - label: The label for the `AlertLink`
+    ///   - onDismiss: Closure to be called when the alert is dismissed
+    init(destination: MyAlert, role: ButtonRole? = nil, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
+    }
+}
+
+extension ConfirmationDialogLink {
+    /// ConfirmationDialogLink init for `Navigate` framework
+    /// - Parameters:
+    ///   - destination: The `MyDialog` to present
+    ///   - role: The role of the button presenting the dialog
+    ///   - label: The label for the `ConfirmationDialogLink`
+    ///   - onDismiss: Closure to be called when the dialog is dismissed
+    init(destination: MyDialog, role: ButtonRole? = nil, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
+    }
+}

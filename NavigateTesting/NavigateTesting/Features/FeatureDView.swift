@@ -15,10 +15,10 @@ struct FeatureDView: View {
     
     var body: some View {
         List {
-            Button("Dismiss modal path") {
+            Button("Dismiss presentation path") {
                 router.homeTabPath = []
                 router.tabPath = []
-                router.modalPath = []
+                router.presentationPath = []
             }
         }
         .navigationTitle("Feature D")

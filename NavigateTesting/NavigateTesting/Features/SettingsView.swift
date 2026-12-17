@@ -5,6 +5,7 @@
 //  Created by Alexander Kauer on 17.07.25.
 //
 
+import Navigate
 import SwiftUI
 
 struct SettingsView: View {
@@ -16,6 +17,14 @@ struct SettingsView: View {
         List {
             NavigationLink(destination: .profile) {
                 Text("Profile")
+            }
+
+            ConfirmationDialogLink(destination: .shareOptions) {
+                Text("Share")
+            }
+
+            AlertLink(destination: .logout, role: .destructive) {
+                Text("Log out")
             }
         }
         .navigationTitle("Settings")

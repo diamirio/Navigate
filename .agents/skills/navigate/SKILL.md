@@ -1,17 +1,18 @@
 ---
 name: navigate
-description: Integrate and use the Navigate SwiftUI navigation library (diamirio/Navigate) — NavigationDestination enums, ModalStack for stacked sheets and full-screen covers, SheetLink / FullScreenCoverLink, modalDestination registration, programmatic modal paths, onDismiss and dismissAllModals. Use when adding Navigate to an app or package, defining destinations, presenting or dismissing sheets/covers, wiring a router, testing navigation state, or debugging a modal that shows nothing or won't stack. Triggers on "Navigate", "ModalStack", "SheetLink", "FullScreenCoverLink", "ModalPathDestination", "modalDestination", "NavigationDestination".
+description: Integrate and use the Navigate SwiftUI navigation library (diamirio/Navigate) — NavigationDestination enums, PresentationStack (formerly ModalStack) for stacked sheets, full-screen covers, alerts and confirmation dialogs, SheetLink / FullScreenCoverLink / AlertLink / ConfirmationDialogLink, presentationDestination / alertDestination / confirmationDialogDestination registration, AlertContent / ConfirmationDialogContent, programmatic presentation paths, onDismiss and dismissAllPresentations. Use when adding Navigate to an app or package, defining destinations, presenting or dismissing sheets/covers/alerts/dialogs, wiring a router, testing navigation state, migrating from ModalStack, or debugging a presentation that shows nothing or won't stack. Triggers on "Navigate", "PresentationStack", "ModalStack", "SheetLink", "FullScreenCoverLink", "AlertLink", "ConfirmationDialogLink", "PresentationPathDestination", "ModalPathDestination", "presentationDestination", "alertDestination", "NavigationDestination".
 ---
 
 # Navigate — integration & usage
 
 Navigate is a small SwiftUI library that (1) lets you navigate by **values** from a shared
 `NavigationDestination` enum, so feature modules never import each other, and (2) adds
-`ModalStack`, which works like `NavigationStack` but for **sheets and full-screen covers
-stacked on top of each other**, driven by a bindable path.
+`PresentationStack`, which works like `NavigationStack` but for **sheets, full-screen covers,
+alerts and confirmation dialogs stacked on top of each other**, driven by a bindable path.
+`PresentationStack` was called `ModalStack` before 2.1; the old `Modal*` names still compile but are deprecated (see "Deprecated API").
 
 Source of truth: `Sources/Navigate/`. Working sample app: `NavigateTesting/` (see
-`MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`).
+`MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`, `ResolvedAlert.swift`).
 
 ## 1. Add the dependency
 
@@ -53,7 +54,7 @@ enum AppDestination: NavigationDestination {   // NavigationDestination = Hashab
 
 Rules:
 - `id` must be `Hashable` (`Self` is the easy choice). Navigate force-casts `id` to `AnyHashable`.
-- Modal path equality is based on the destination's hash, so two identical values are "the same" modal.
+- Presentation path equality is based on the destination's hash, so two identical values are "the same" presentation.
 - You may have several destination enums (e.g. one per domain); each must be registered separately (step 4).
 
 ## 3. Add convenience initializers (copy per destination enum)
@@ -86,11 +87,11 @@ extension FullScreenCoverLink {
 #endif
 ```
 
-`FullScreenCoverLink` and `ModalType.fullScreen` do not exist on macOS — guard with `#if !os(macOS)`.
+`FullScreenCoverLink` and `PresentationType.fullScreen` do not exist on macOS — guard with `#if !os(macOS)`.
 
 ## 4. Resolve and register destinations
 
-One view maps destination → screen; two `View` extensions register it for push and modal navigation.
+One view maps destination → screen; two `View` extensions register it for push and sheet/cover presentation.
 
 ```swift
 import Navigate
@@ -114,47 +115,49 @@ extension View {
         navigationDestination(for: AppDestination.self) { ResolvedDestinationView(destination: $0) }
     }
 
-    /// Modal navigation inside a ModalStack. Wrap in NavigationStack so modals get
-    /// a toolbar and can push further.
-    func appModalDestinations() -> some View {
-        modalDestination(for: AppDestination.self) { destination in
+    /// Sheets / covers inside a PresentationStack. Wrap in NavigationStack so they get
+    /// a toolbar and can push further. Also registers alerts / dialogs (step 7).
+    func appPresentationDestinations() -> some View {
+        presentationDestination(for: AppDestination.self) { destination in
             NavigationStack {
                 ResolvedDestinationView(destination: destination)
                     .appNavigationDestinations()
             }
         }
+        .modifier(AppAlertDestinations())
     }
 }
 ```
 
-## 5. Install the ModalStack at the root
+## 5. Install the PresentationStack at the root
 
 ```swift
 struct RootView: View {
-    @State private var modalPath: [ModalPathDestination] = []
+    @State private var presentationPath: [PresentationPathDestination] = []
 
     var body: some View {
-        ModalStack(path: $modalPath) {          // or ModalStack { ... } for internal state
+        PresentationStack(path: $presentationPath) {  // or PresentationStack { ... } for internal state
             TabView {
                 NavigationStack {
                     HomeView().appNavigationDestinations()
                 }
                 .tabItem { Label("Home", systemImage: "house") }
             }
-            .appModalDestinations()             // register ALL modal destinations here
+            .appPresentationDestinations()      // register ALL presentation destinations here
         }
     }
 }
 ```
 
 Critical rules:
-- **Register `modalDestination(for:)` on the ModalStack's root content**, not inside presented
-  modals. Registrations travel up via a preference key and are only read at the ModalStack
-  root; registrations inside a sheet are never seen.
-- Use **one** `ModalStack` near the app root. Every sheet/cover presented through it can present
-  further sheets/covers; nesting is handled internally.
+- **Register `presentationDestination(for:)`, `alertDestination(for:)` and
+  `confirmationDialogDestination(for:)` on the PresentationStack's root content**, not inside
+  presented sheets. Registrations travel up via a preference key and are only read at the
+  PresentationStack root; registrations inside a sheet are never seen.
+- Use **one** `PresentationStack` near the app root. Every sheet/cover presented through it can
+  present further sheets/covers/alerts/dialogs; nesting is handled internally.
 - `.navigationDestination(for:)` still must be applied inside each `NavigationStack`
-  (including the one wrapping each modal, as shown in step 4).
+  (including the one wrapping each presented sheet, as shown in step 4).
 
 ## 6. Navigate
 
@@ -174,8 +177,8 @@ List {
 }
 ```
 
-`SheetLink` / `FullScreenCoverLink` render as a `Button`; style them like one. They only work
-inside a `ModalStack` (otherwise the tap does nothing).
+`SheetLink` / `FullScreenCoverLink` / `AlertLink` / `ConfirmationDialogLink` render as a `Button`;
+style them like one. They only work inside a `PresentationStack` (otherwise the tap does nothing).
 
 ### Programmatic presentation & dismissal (bound path)
 
@@ -183,29 +186,93 @@ Keep the path in a router and mutate it:
 
 ```swift
 @Observable final class Router {
-    var modalPath: [ModalPathDestination] = []
+    var presentationPath: [PresentationPathDestination] = []
     var homePath: [AppDestination] = []
 }
 
-router.modalPath.append(ModalPathDestination(AppDestination.settings, type: .sheet))
-router.modalPath.append(ModalPathDestination(AppDestination.home, type: .fullScreen, onDismiss: { … }))
-router.modalPath.removeLast()   // dismiss topmost modal
-router.modalPath = []           // dismiss everything (animated cascade)
+router.presentationPath.append(PresentationPathDestination(AppDestination.settings, type: .sheet))
+router.presentationPath.append(PresentationPathDestination(AppDestination.home, type: .fullScreen, onDismiss: { … }))
+router.presentationPath.append(PresentationPathDestination(AppAlert.logout, type: .alert))
+router.presentationPath.removeLast()   // dismiss topmost presentation
+router.presentationPath = []           // dismiss everything (animated cascade)
 ```
 
-Read what is on the stack: `router.modalPath.last?.unwrap(AppDestination.self)`, `.type`.
+Read what is on the stack: `router.presentationPath.last?.unwrap(AppDestination.self)`, `.type`.
 
-### Dismissal from inside a modal
-- Top modal only: `@Environment(\.dismiss) private var dismiss` → `dismiss()`.
-- All modals: `@Environment(\.dismissAllModals) private var dismissAllModals` → `dismissAllModals()`.
-- `onDismiss` passed to a link / `ModalPathDestination` runs after that modal is dismissed
-  (swipe, `dismiss()`, or path change).
+### Dismissal from inside a presentation
+- Top sheet/cover only: `@Environment(\.dismiss) private var dismiss` → `dismiss()`.
+- Everything: `@Environment(\.dismissAllPresentations) private var dismissAllPresentations` → `dismissAllPresentations()`.
+- `onDismiss` passed to a link / `PresentationPathDestination` runs after that presentation is dismissed
+  (swipe, `dismiss()`, alert/dialog action, or path change).
+
+## 7. Alerts and confirmation dialogs
+
+Alerts and dialogs are entries of the same path (`.alert`, `.confirmationDialog`), so they always
+appear on top of the topmost sheet/cover and `dismissAllPresentations` / the router path control them.
+They are always the last path entry (nothing can be presented on top of them).
+
+Use separate enums and describe each alert completely in **one** `switch`, returning
+`AlertContent` / `ConfirmationDialogContent` (title + `@ViewBuilder` actions + optional message):
+
+```swift
+enum AppAlert: NavigationDestination {
+    case deleteItem(name: String)
+    case logout
+    var id: Self { self }
+}
+
+extension AppAlert {
+    @MainActor
+    func content(dismissAll: @escaping () -> Void) -> AlertContent {
+        switch self {
+        case .deleteItem(let name):
+            AlertContent("Delete \(name)?") {
+                Button("Delete", role: .destructive) { … }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This cannot be undone.")
+            }
+        case .logout:
+            AlertContent("Log out?") {
+                Button("Log out", role: .destructive) { dismissAll() }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+    }
+}
+
+/// ViewModifier so actions can use the environment (router, dismissAllPresentations, …)
+struct AppAlertDestinations: ViewModifier {
+    @Environment(\.dismissAllPresentations) private var dismissAllPresentations
+
+    func body(content: Content) -> some View {
+        content
+            .alertDestination(for: AppAlert.self) { $0.content(dismissAll: dismissAllPresentations) }
+            .confirmationDialogDestination(for: AppDialog.self) { $0.content() }
+    }
+}
+
+extension AlertLink {
+    init(destination: AppAlert, role: ButtonRole? = nil, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
+    }
+}
+// same for ConfirmationDialogLink with AppDialog
+
+AlertLink(destination: .deleteItem(name: "Draft"), role: .destructive) { Text("Delete") }
+```
+
+- `ConfirmationDialogContent("Share", titleVisibility: .visible) { … } message: { … }`.
+- Path changes made inside an alert/dialog action (e.g. `dismissAllPresentations()` or appending a
+  sheet) are applied automatically after the alert's dismiss animation (~0.45 s); no manual delay needed.
+- On regular width (iPad, unfolded devices) confirmation dialogs render as popovers anchored to the
+  presenting level's root view, not to the tapped row; the system omits the cancel button there.
 
 ## Testing
 
-Navigation is state: test the router (or the reactor / view model) that changes `modalPath` and the navigation paths, with Swift Testing. Do not unit-test the SwiftUI presentation itself; cover that with UI tests if the flow is business-critical.
+Navigation is state: test the router (or the reactor / view model) that changes `presentationPath` and the navigation paths, with Swift Testing. Do not unit-test the SwiftUI presentation itself; cover that with UI tests if the flow is business-critical.
 
-**Pitfall: `ModalPathDestination ==` ignores `type` and `onDismiss`.** Two entries with the same destination are equal whether one is a sheet and the other a full-screen cover. Never assert `modalPath == [ModalPathDestination(...)]`; unwrap the destination and check `type` separately:
+**Pitfall: `PresentationPathDestination ==` ignores `type` and `onDismiss`.** Two entries with the same destination are equal whether one is a sheet and the other a full-screen cover. Never assert `presentationPath == [PresentationPathDestination(...)]`; unwrap the destination and check `type` separately:
 
 ```swift
 import Navigate
@@ -223,41 +290,52 @@ struct RouterTests {
         sut.showProfile(userID: "42")
 
         // Then
-        #expect(sut.modalPath.count == 1)
-        #expect(sut.modalPath.last?.unwrap(AppDestination.self) == .profile(userID: "42"))
-        #expect(sut.modalPath.last?.type == .fullScreen)
+        #expect(sut.presentationPath.count == 1)
+        #expect(sut.presentationPath.last?.unwrap(AppDestination.self) == .profile(userID: "42"))
+        #expect(sut.presentationPath.last?.type == .fullScreen)
     }
 
-    @Test("Logout dismisses all modals")
+    @Test("Logout dismisses all presentations")
     func logoutDismissesAll() {
         // Given
         let sut = Router()
-        sut.modalPath = [ModalPathDestination(AppDestination.settings, type: .sheet)]
+        sut.presentationPath = [PresentationPathDestination(AppDestination.settings, type: .sheet)]
 
         // When
         sut.logout()
 
         // Then
-        #expect(sut.modalPath.isEmpty)
+        #expect(sut.presentationPath.isEmpty)
     }
 }
 ```
 
-- `onDismiss` runs only when SwiftUI dismisses the modal; removing an entry from the path in a unit test does not call it. Test the closure's effect by calling the handler the router passes in directly.
-- `ModalType.fullScreen` is unavailable on macOS; guard full-screen tests with `#if !os(macOS)` in multi-platform packages.
+- `onDismiss` runs only when SwiftUI dismisses the presentation; removing an entry from the path in a unit test does not call it. Test the closure's effect by calling the handler the router passes in directly.
+- `PresentationType.fullScreen` is unavailable on macOS; guard full-screen tests with `#if !os(macOS)` in multi-platform packages.
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
-| Empty sheet, console prints `missing sheet destination modifier` | No `modalDestination(for: ThatEnum.self)` on the ModalStack root content. Register every destination enum there. |
-| Tapping `SheetLink` does nothing | View isn't inside a `ModalStack`. |
+| Empty sheet, console prints `missing sheet destination modifier` | No `presentationDestination(for: ThatEnum.self)` on the PresentationStack root content. Register every destination enum there. |
+| Alert/dialog doesn't show, console prints `missing alert destination modifier` / `missing confirmation dialog destination modifier` | No `alertDestination(for:)` / `confirmationDialogDestination(for:)` for that enum on the PresentationStack root content. |
+| Tapping `SheetLink` / `AlertLink` does nothing | View isn't inside a `PresentationStack`. |
 | `SheetLink(destination: .foo)` doesn't compile ("cannot infer contextual base") | Missing convenience initializer for that enum (step 3). |
-| `NavigationLink` inside a modal doesn't push | Modal content isn't wrapped in `NavigationStack` with `.navigationDestination` applied (step 4). |
+| `NavigationLink` inside a sheet doesn't push | Sheet content isn't wrapped in `NavigationStack` with `.navigationDestination` applied (step 4). |
 | `FullScreenCoverLink` unavailable | Building for macOS — use `SheetLink` or `#if !os(macOS)`. |
 | Second identical sheet not shown / odd identity | Path entries with equal destination values are equal; use associated values to distinguish. |
 
 ## Deprecated API
 
 `topSheet(isPresented:presentOn:content:)` and `topFullScreenCover(...)` are deprecated UIKit-based
-helpers. Migrate them to `ModalStack` + `SheetLink` / `FullScreenCoverLink` (or a path append).
+helpers. Migrate them to `PresentationStack` + `SheetLink` / `FullScreenCoverLink` (or a path append).
+
+The `Modal*` API is deprecated (renamed when alerts/dialogs were added); Xcode offers fix-its:
+
+| Deprecated | Replacement |
+|---|---|
+| `ModalStack` | `PresentationStack` |
+| `ModalPathDestination` | `PresentationPathDestination` |
+| `ModalType` | `PresentationType` |
+| `.modalDestination(for:)` | `.presentationDestination(for:)` |
+| `\.dismissAllModals` | `\.dismissAllPresentations` |

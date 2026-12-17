@@ -26,6 +26,18 @@ struct FeatureAView: View {
             } onDismiss: {
                 print("FullScreenCover to feature B dismissed")
             }
+
+            AlertLink(destination: .deleteItem(name: "Feature B"), role: .destructive) {
+                Text("Alert: delete feature B")
+            } onDismiss: {
+                print("Delete alert dismissed")
+            }
+
+            ConfirmationDialogLink(destination: .shareOptions) {
+                Text("Confirmation dialog: share")
+            } onDismiss: {
+                print("Share dialog dismissed")
+            }
         }
         .navigationTitle("Feature A")
         .navigationBarTitleDisplayMode(.inline)
