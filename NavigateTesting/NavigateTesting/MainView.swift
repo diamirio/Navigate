@@ -14,7 +14,7 @@ struct MainView: View {
     private var router = Router()
     
     var body: some View {
-        PresentationStack(path: $router.presentationPath) {
+        ModalStack(path: $router.modalPath) {
             TabView(selection: $router.mainTab) {
                 Tab("Home", systemImage: "house", value: .home) {
                     NavigationStack(path: $router.homeTabPath) {
@@ -37,7 +37,7 @@ struct MainView: View {
                     }
                 }
             }
-            .myPresentationDestinations()
+            .myModalDestinations()
         }
         .environment(router)
     }

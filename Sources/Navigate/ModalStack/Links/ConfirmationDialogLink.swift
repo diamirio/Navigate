@@ -5,19 +5,19 @@
 
 import SwiftUI
 
-/// A view that controls a presentation as a Confirmation Dialog in a `PresentationStack`.
+/// A view that controls a presentation as a Confirmation Dialog in a `ModalStack`.
 /// The dialog content is registered with `confirmationDialogDestination(for:content:)`.
 ///
 /// The dialog is attached to the link's button, so when it is shown as a popover (iPad, and iPhone since iOS 26)
-/// it points at the link. If the link is no longer on screen, the `PresentationStack` presents the dialog instead.
+/// it points at the link. If the link is no longer on screen, the `ModalStack` presents the dialog instead.
 public struct ConfirmationDialogLink<Label: View>: View {
     private let label: Label
     private let destination: any NavigationDestination
     private let role: ButtonRole?
     private let onDismiss: (() -> Void)?
 
-    @Environment(\.present)
-    private var present
+    @Environment(\.presentSheet)
+    private var presentSheet
 
     @Environment(\.confirmationDialogLinkContext)
     private var linkContext
@@ -43,7 +43,7 @@ public struct ConfirmationDialogLink<Label: View>: View {
         let dialog = linkContext?.dialog.flatMap { $0.anchor == AnyHashable(anchorID) ? $0 : nil }
 
         Button(role: role) {
-            present(destination, .confirmationDialog, onDismiss, anchorID)
+            presentSheet(destination, .confirmationDialog, onDismiss, anchorID)
         } label: {
             label
         }

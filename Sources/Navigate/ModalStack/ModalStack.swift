@@ -1,5 +1,5 @@
 //
-//  PresentationStack.swift
+//  ModalStack.swift
 //  Navigate
 //
 //  Created by Dominik Arnhof on 12.06.25.
@@ -8,27 +8,27 @@
 import SwiftUI
 
 /// A view that presents sheets, full screen covers, alerts and confirmation dialogs stacked on top of each other,
-/// driven by a path of `PresentationPathDestination`s.
-public struct PresentationStack<Root: View>: View {
-    private let root: Root
-
-    private var path: Binding<[PresentationPathDestination]> {
+/// driven by a path of `ModalPathDestination`s.
+public struct ModalStack<Root: View>: View {
+	private let root: Root
+    
+    private var path: Binding<[ModalPathDestination]> {
         externalPath ?? $internalPath
     }
-
-    private let externalPath: Binding<[PresentationPathDestination]>?
-
-    @State
-    private var internalPath = [PresentationPathDestination]()
-
-    @State
-    private var mapping = PresentationMappingStorage()
+    
+    private let externalPath: Binding<[ModalPathDestination]>?
+    
+	@State
+    private var internalPath = [ModalPathDestination]()
+    
+	@State
+    private var mapping = ModalMappingStorage()
 
     /// The path kept on screen while an alert / confirmation dialog performs its dismiss transition.
     /// UIKit ignores dismissing or presenting sheets during that transition, so changes of the path made
-    /// in an alert action (e.g. `dismissAllPresentations`) are only rendered once the transition is finished.
+    /// in an alert action (e.g. `dismissAllModals`) are only rendered once the transition is finished.
     @State
-    private var heldPath: [PresentationPathDestination]?
+    private var heldPath: [ModalPathDestination]?
 
     @State
     private var coordinator = DismissCoordinator()
@@ -41,40 +41,40 @@ public struct PresentationStack<Root: View>: View {
     /// That report must not reach the next dialog, so the path is held until then.
     private static var confirmationDialogDismissDuration: UInt64 { 700_000_000 }
 
-    public init(path: Binding<[PresentationPathDestination]>, @ViewBuilder _ root: () -> Root) {
-        self.externalPath = path
-        self.root = root()
-    }
+	public init(path: Binding<[ModalPathDestination]>, @ViewBuilder _ root: () -> Root) {
+		self.externalPath = path
+		self.root = root()
+	}
 
-    public init(@ViewBuilder _ root: () -> Root) {
+	public init(@ViewBuilder _ root: () -> Root) {
         self.externalPath = nil
-        self.root = root()
+		self.root = root()
+	}
+	
+    private func presentSheet(_ destination: any NavigationDestination, type: ModalType, onDismiss: (() -> Void)?, anchor: AnyHashable?) {
+        path.wrappedValue.append(ModalPathDestination(destination, type: type, anchor: anchor, onDismiss: onDismiss))
     }
-
-    private func present(_ destination: any NavigationDestination, type: PresentationType, onDismiss: (() -> Void)?, anchor: AnyHashable?) {
-        path.wrappedValue.append(PresentationPathDestination(destination, type: type, anchor: anchor, onDismiss: onDismiss))
-    }
-
-    private func dismissAll() {
-        path.wrappedValue.removeAll()
+	
+	private func dismissAll() {
+		path.wrappedValue.removeAll()
     }
 
     /// Removes `item` from the path, but only if it is still at `idx`.
-    private func remove(_ item: PresentationPathDestination, at idx: Int) {
+    private func remove(_ item: ModalPathDestination, at idx: Int) {
         let current = path.wrappedValue
         guard current.count > idx && current[idx].presentationID == item.presentationID else { return }
         path.wrappedValue.remove(at: idx)
     }
 
     /// Sheet / full screen cover got dismissed by the user (swipe down, `dismiss()`)
-    private func presentationDidDismiss(_ item: PresentationPathDestination, at idx: Int) {
+    private func modalDidDismiss(_ item: ModalPathDestination, at idx: Int) {
         // SwiftUI can report a dismissal multiple times, partly with outdated state. Handle it once.
         guard coordinator.markDismissed(item) else { return }
         remove(item, at: idx)
     }
 
     /// Alert / confirmation dialog got dismissed (by any of its actions, or because it left the path)
-    private func dialogDidDismiss(_ item: PresentationPathDestination, at idx: Int, renderedPath: [PresentationPathDestination]) {
+    private func dialogDidDismiss(_ item: ModalPathDestination, at idx: Int, renderedPath: [ModalPathDestination]) {
         // SwiftUI can report a dismissal multiple times, partly with outdated state. Handle it once.
         guard coordinator.markDismissed(item) else { return }
 
@@ -96,23 +96,23 @@ public struct PresentationStack<Root: View>: View {
             remove(item, at: idx)
             item.onDismiss?()
         }
-    }
-
-    public var body: some View {
-        root
-            .onPreferenceChange(PresentationMappingPreferenceKey.self) { mapping in
-                self.mapping = mapping
-            }
-            .modifier(PresentationLevelModifier(path: heldPath ?? path.wrappedValue, idx: 0, mapping: mapping))
-            .environment(\.present, present)
-            .environment(\.dismissAllPresentations, dismissAll)
-            .environment(\.presentationDidDismiss, presentationDidDismiss)
+	}
+	
+	public var body: some View {
+		root
+			.onPreferenceChange(ModalMappingPreferenceKey.self) { mapping in
+				self.mapping = mapping
+			}
+            .modifier(ModalLevelModifier(path: heldPath ?? path.wrappedValue, idx: 0, mapping: mapping))
+			.environment(\.presentSheet, presentSheet)
+			.environment(\.dismissAllModals, dismissAll)
+            .environment(\.modalDidDismiss, modalDidDismiss)
             .environment(\.dialogDidDismiss, dialogDidDismiss)
             .environment(\.canPresentDialog, coordinator.canPresentDialog)
-    }
+	}
 }
 
-/// Reference storage of the `PresentationStack`, so callbacks from outdated view values still see the current state
+/// Reference storage of the `ModalStack`, so callbacks from outdated view values still see the current state
 private final class DismissCoordinator {
     private var dismissedIDs = Set<UUID>()
 
@@ -122,13 +122,13 @@ private final class DismissCoordinator {
     var isHolding = false
 
     /// Returns `false` if the dismissal of `item` was already handled
-    func markDismissed(_ item: PresentationPathDestination) -> Bool {
+    func markDismissed(_ item: ModalPathDestination) -> Bool {
         dismissedIDs.insert(item.presentationID).inserted
     }
 
     /// Unlike the rendered path, this is always current, also for presented sheets,
     /// which get the held path one update later than their own state changes.
-    func canPresentDialog(_ item: PresentationPathDestination) -> Bool {
+    func canPresentDialog(_ item: ModalPathDestination) -> Bool {
         !isHolding && !dismissedIDs.contains(item.presentationID)
     }
 }

@@ -8,15 +8,15 @@ import SwiftUI
 /// Presents the alert at `idx` of the path (if any). Alerts are always the last element of the path,
 /// so there is no nested presentation level inside the alert.
 struct AlertModifier: ViewModifier {
-    let path: [PresentationPathDestination]
+    let path: [ModalPathDestination]
 
     let idx: Int
 
-    let mapping: PresentationMappingStorage
+    let mapping: ModalMappingStorage
 
     /// The alert or confirmation dialog on screen at this level
     @Binding
-    var presentedDialog: PresentationPathDestination?
+    var presentedDialog: ModalPathDestination?
 
     @Environment(\.dialogDidDismiss)
     private var dialogDidDismiss
@@ -24,7 +24,7 @@ struct AlertModifier: ViewModifier {
     @Environment(\.canPresentDialog)
     private var canPresentDialog
 
-    private func resolve(_ path: [PresentationPathDestination]) -> (item: PresentationPathDestination, content: AlertContent)? {
+    private func resolve(_ path: [ModalPathDestination]) -> (item: ModalPathDestination, content: AlertContent)? {
         guard path.count > idx && path[idx].type == .alert else { return nil }
         let item = path[idx]
         guard let content = mapping.alertMapping[ObjectIdentifier(type(of: item.destination))] else {

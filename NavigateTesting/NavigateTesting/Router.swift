@@ -13,7 +13,7 @@ import SwiftUI
 class Router {
     var mainTab: MainTab = .home
     
-    var presentationPath: [PresentationPathDestination] = []
+    var modalPath: [ModalPathDestination] = []
     
     var homeTabPath: [MyDestination] = []
     var tabPath: [MyDestination] = []

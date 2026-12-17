@@ -45,7 +45,7 @@ extension MyDialog {
                 }
                 Button("Share settings") {
                     // Presenting from a dialog action, applied once the dialog is dismissed
-                    router.presentationPath.append(PresentationPathDestination(MyDestination.settings, type: .sheet))
+                    router.modalPath.append(ModalPathDestination(MyDestination.settings, type: .sheet))
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -56,18 +56,18 @@ extension MyDialog {
 }
 
 /// Registers all alerts and confirmation dialogs.
-/// A `ViewModifier` so the actions can access the environment (e.g. `dismissAllPresentations` or the `Router`).
+/// A `ViewModifier` so the actions can access the environment (e.g. `dismissAllModals` or the `Router`).
 struct MyAlertDestinations: ViewModifier {
     @Environment(Router.self)
     private var router
 
-    @Environment(\.dismissAllPresentations)
-    private var dismissAllPresentations
+    @Environment(\.dismissAllModals)
+    private var dismissAllModals
 
     func body(content: Content) -> some View {
         content
             .alertDestination(for: MyAlert.self) { alert in
-                alert.content(dismissAll: dismissAllPresentations)
+                alert.content(dismissAll: dismissAllModals)
             }
             .confirmationDialogDestination(for: MyDialog.self) { dialog in
                 dialog.content(router: router)

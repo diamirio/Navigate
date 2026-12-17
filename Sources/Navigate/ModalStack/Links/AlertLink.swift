@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// A view that controls a presentation as an Alert in a `PresentationStack`.
+/// A view that controls a presentation as an Alert in a `ModalStack`.
 /// The alert content is registered with `alertDestination(for:content:)`.
 public struct AlertLink<Label: View>: View {
     private let label: Label
@@ -13,8 +13,8 @@ public struct AlertLink<Label: View>: View {
     private let role: ButtonRole?
     private let onDismiss: (() -> Void)?
 
-    @Environment(\.present)
-    private var present
+    @Environment(\.presentSheet)
+    private var presentSheet
 
     public init(
         destination: any NavigationDestination,
@@ -30,7 +30,7 @@ public struct AlertLink<Label: View>: View {
 
     public var body: some View {
         Button(role: role) {
-            present(destination, .alert, onDismiss, nil)
+            presentSheet(destination, .alert, onDismiss, nil)
         } label: {
             label
         }

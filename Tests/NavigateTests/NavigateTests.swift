@@ -108,9 +108,9 @@ enum TestAlert: NavigationDestination {
     #expect(dialog.message == nil)
 }
 
-@Test func presentationPathDestinationStoresAlertType() {
-    let alert = PresentationPathDestination(TestAlert.logout, type: .alert)
-    let dialog = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog)
+@Test func modalPathDestinationStoresAlertType() {
+    let alert = ModalPathDestination(TestAlert.logout, type: .alert)
+    let dialog = ModalPathDestination(TestAlert.logout, type: .confirmationDialog)
 
     #expect(alert.type == .alert)
     #expect(dialog.type == .confirmationDialog)
@@ -118,8 +118,8 @@ enum TestAlert: NavigationDestination {
 }
 
 @Test func presentationIDIsUniqueButNotPartOfEquality() {
-    let first = PresentationPathDestination(TestAlert.logout, type: .alert)
-    let second = PresentationPathDestination(TestAlert.logout, type: .alert)
+    let first = ModalPathDestination(TestAlert.logout, type: .alert)
+    let second = ModalPathDestination(TestAlert.logout, type: .alert)
     let copy = first
 
     #expect(first == second)
@@ -129,8 +129,8 @@ enum TestAlert: NavigationDestination {
 
 @MainActor
 @Test func confirmationDialogAnchorIsStoredButNotPartOfEquality() {
-    let anchored = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog, anchor: "logout")
-    let plain = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog)
+    let anchored = ModalPathDestination(TestAlert.logout, type: .confirmationDialog, anchor: "logout")
+    let plain = ModalPathDestination(TestAlert.logout, type: .confirmationDialog)
 
     #expect(anchored.anchor == AnyHashable("logout"))
     #expect(plain.anchor == nil)
@@ -141,14 +141,14 @@ enum TestAlert: NavigationDestination {
 
 @MainActor
 @Test func mappingStorageMergesAndComparesAlertMappings() {
-    var value = PresentationMappingStorage()
-    var next = PresentationMappingStorage()
+    var value = ModalMappingStorage()
+    var next = ModalMappingStorage()
     next.alertMapping[ObjectIdentifier(TestAlert.self)] = { _ in AlertContent("Title") { Button("OK") {} } }
     next.confirmationDialogMapping[ObjectIdentifier(TestAlert.self)] = { _ in ConfirmationDialogContent("Title") { Button("OK") {} } }
 
     #expect(value != next)
 
-    PresentationMappingPreferenceKey.reduce(value: &value) { next }
+    ModalMappingPreferenceKey.reduce(value: &value) { next }
 
     #expect(value == next)
     #expect(value.alertMapping[ObjectIdentifier(TestAlert.self)] != nil)
@@ -157,11 +157,11 @@ enum TestAlert: NavigationDestination {
 }
 
 @Test func dialogOnScreenBlocksADifferentItemAtItsIndex() {
-    let onScreen = PresentationPathDestination(TestAlert.logout, type: .alert)
-    let replacement = PresentationPathDestination(TestAlert.delete(name: "A"), type: .alert)
-    let sameDestinationNewPresentation = PresentationPathDestination(TestAlert.logout, type: .alert)
-    let dialog = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog)
-    let nothingOnScreen: PresentationPathDestination? = nil
+    let onScreen = ModalPathDestination(TestAlert.logout, type: .alert)
+    let replacement = ModalPathDestination(TestAlert.delete(name: "A"), type: .alert)
+    let sameDestinationNewPresentation = ModalPathDestination(TestAlert.logout, type: .alert)
+    let dialog = ModalPathDestination(TestAlert.logout, type: .confirmationDialog)
+    let nothingOnScreen: ModalPathDestination? = nil
 
     // Nothing on screen: every item can be presented
     #expect(!nothingOnScreen.blocks(replacement))

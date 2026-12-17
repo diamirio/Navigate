@@ -2,7 +2,7 @@
 //  DialogLabView.swift
 //  NavigateTesting
 //
-//  Test bench for alerts and confirmation dialogs in a `PresentationStack`:
+//  Test bench for alerts and confirmation dialogs in a `ModalStack`:
 //  single dialogs, several dialogs in the path at once and dialogs that overlap in time.
 //
 
@@ -87,12 +87,12 @@ extension LabAlert {
         case .logout:
             return AlertContent("Log out?") {
                 Button("Log out", role: .destructive) {
-                    log.add("Log out: dismissAllPresentations()")
+                    log.add("Log out: dismissAllModals()")
                     dismissAll()
                 }
                 Button("Cancel", role: .cancel) { log.add("Log out: Cancel") }
             } message: {
-                Text("Log out calls dismissAllPresentations.")
+                Text("Log out calls dismissAllModals.")
             }
         }
     }
@@ -127,16 +127,16 @@ extension LabDialog {
 
 /// Builds a path item that logs its `onDismiss`
 @MainActor
-private func labItem(_ destination: some NavigationDestination, _ type: PresentationType, anchor: AnyHashable? = nil) -> PresentationPathDestination {
+private func labItem(_ destination: some NavigationDestination, _ type: ModalType, anchor: AnyHashable? = nil) -> ModalPathDestination {
     let name = "\(type) \(destination)"
-    return PresentationPathDestination(destination, type: type, anchor: anchor) {
+    return ModalPathDestination(destination, type: type, anchor: anchor) {
         DialogLabLog.shared.add("onDismiss \(name)")
     }
 }
 
 /// The same item, pointing at `anchor` if it is a confirmation dialog
-private func anchored(_ item: PresentationPathDestination, to anchor: AnyHashable?) -> PresentationPathDestination {
-    PresentationPathDestination(item.destination, type: item.type, anchor: anchor, onDismiss: item.onDismiss)
+private func anchored(_ item: ModalPathDestination, to anchor: AnyHashable?) -> ModalPathDestination {
+    ModalPathDestination(item.destination, type: item.type, anchor: anchor, onDismiss: item.onDismiss)
 }
 
 /// Title of the chained dialogs row, which every dialog of the chain points at
@@ -147,19 +147,19 @@ struct LabDialogDestinations: ViewModifier {
     @Environment(Router.self)
     private var router
 
-    @Environment(\.dismissAllPresentations)
-    private var dismissAllPresentations
+    @Environment(\.dismissAllModals)
+    private var dismissAllModals
 
     func body(content: Content) -> some View {
         content
             .alertDestination(for: LabAlert.self) { alert in
                 alert.content(
-                    present: { router.presentationPath.append(labItem($0, .alert)) },
-                    dismissAll: dismissAllPresentations
+                    present: { router.modalPath.append(labItem($0, .alert)) },
+                    dismissAll: dismissAllModals
                 )
             }
             .confirmationDialogDestination(for: LabDialog.self) { dialog in
-                dialog.content(present: { router.presentationPath.append(labItem($0, .confirmationDialog, anchor: chainedDialogsTitle)) })
+                dialog.content(present: { router.modalPath.append(labItem($0, .confirmationDialog, anchor: chainedDialogsTitle)) })
             }
     }
 }
@@ -217,13 +217,13 @@ struct DialogLabView: View {
 
             Section("Overlapping in time") {
                 delayedButton("Alert, 2nd alert added after 2 s", first: labItem(LabAlert.numbered(1), .alert)) {
-                    router.presentationPath.append(labItem(LabAlert.lateArrival, .alert))
+                    router.modalPath.append(labItem(LabAlert.lateArrival, .alert))
                 }
                 delayedButton("Dialog, alert added after 2 s", first: labItem(LabDialog.numbered(1), .confirmationDialog)) {
-                    router.presentationPath.append(labItem(LabAlert.lateArrival, .alert))
+                    router.modalPath.append(labItem(LabAlert.lateArrival, .alert))
                 }
                 delayedButton("Alert, sheet added after 2 s", first: labItem(LabAlert.numbered(1), .alert)) {
-                    router.presentationPath.append(labItem(MyDestination.dialogLab, .sheet))
+                    router.modalPath.append(labItem(MyDestination.dialogLab, .sheet))
                 }
                 delayedButton("Alert, replaced in path after 2 s", first: labItem(LabAlert.numbered(1), .alert)) {
                     replaceLastDialog(with: labItem(LabAlert.lateArrival, .alert))
@@ -235,14 +235,14 @@ struct DialogLabView: View {
                     replaceLastDialog(with: labItem(LabDialog.numbered(2), .confirmationDialog))
                 }
                 delayedButton("Alert, removed by code after 2 s", first: labItem(LabAlert.numbered(1), .alert)) {
-                    router.presentationPath.removeAll { $0.type == .alert }
+                    router.modalPath.removeAll { $0.type == .alert }
                 }
                 delayedButton("Alert, removed by code + new alert 0.2 s later", first: labItem(LabAlert.numbered(1), .alert)) {
-                    router.presentationPath.removeAll { $0.type == .alert }
+                    router.modalPath.removeAll { $0.type == .alert }
                     Task {
                         try? await Task.sleep(for: .milliseconds(200))
                         log.add("adding late alert")
-                        router.presentationPath.append(labItem(LabAlert.lateArrival, .alert))
+                        router.modalPath.append(labItem(LabAlert.lateArrival, .alert))
                     }
                 }
                 labButton("Chained alerts (action presents next)") {
@@ -267,29 +267,29 @@ struct DialogLabView: View {
     }
 
     /// Replaces the last element of the path, if it is an alert or confirmation dialog
-    private func replaceLastDialog(with item: PresentationPathDestination) {
-        guard let last = router.presentationPath.indices.last,
-              [.alert, .confirmationDialog].contains(router.presentationPath[last].type) else {
+    private func replaceLastDialog(with item: ModalPathDestination) {
+        guard let last = router.modalPath.indices.last,
+              [.alert, .confirmationDialog].contains(router.modalPath[last].type) else {
             log.add("nothing to replace")
             return
         }
-        log.add("replacing \(router.presentationPath[last].destination)")
+        log.add("replacing \(router.modalPath[last].destination)")
         // The replacement points at the same row
-        router.presentationPath[last] = anchored(item, to: router.presentationPath[last].anchor)
+        router.modalPath[last] = anchored(item, to: router.modalPath[last].anchor)
     }
 
-    private func labButton(_ title: String, items: @escaping () -> [PresentationPathDestination]) -> some View {
+    private func labButton(_ title: String, items: @escaping () -> [ModalPathDestination]) -> some View {
         Button(title) {
             log.add("tap: \(title)")
-            router.presentationPath.append(contentsOf: items().map { anchored($0, to: title) })
+            router.modalPath.append(contentsOf: items().map { anchored($0, to: title) })
         }
         .confirmationDialogAnchor(title)
     }
 
-    private func delayedButton(_ title: String, first: @autoclosure @escaping () -> PresentationPathDestination, then: @escaping () -> Void) -> some View {
+    private func delayedButton(_ title: String, first: @autoclosure @escaping () -> ModalPathDestination, then: @escaping () -> Void) -> some View {
         Button(title) {
             log.add("tap: \(title)")
-            router.presentationPath.append(anchored(first(), to: title))
+            router.modalPath.append(anchored(first(), to: title))
             Task {
                 try? await Task.sleep(for: .seconds(2))
                 log.add("2 s passed")
@@ -307,10 +307,10 @@ struct DialogLabView: View {
                 Button("Clear log") { log.clear() }
                     .font(.caption)
             }
-            if router.presentationPath.isEmpty {
+            if router.modalPath.isEmpty {
                 Text("[]").font(.caption2.monospaced())
             }
-            ForEach(Array(router.presentationPath.enumerated()), id: \.offset) { idx, item in
+            ForEach(Array(router.modalPath.enumerated()), id: \.offset) { idx, item in
                 Text("\(idx): \(String(describing: item.type)) \(String(describing: item.destination))")
                     .font(.caption2.monospaced())
             }

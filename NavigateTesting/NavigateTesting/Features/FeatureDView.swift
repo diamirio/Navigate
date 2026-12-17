@@ -9,10 +9,10 @@ import Navigate
 import SwiftUI
 
 struct FeatureDView: View {
-
+    
     @Environment(Router.self)
     var router: Router
-
+    
     /// Anchor of the confirmation dialog presented via the router
     private let shareAnchor = "featureD.share"
 
@@ -26,20 +26,20 @@ struct FeatureDView: View {
 
                 // Pushed via the router, the dialog points at the anchor
                 Button("Share (router, anchored)") {
-                    router.presentationPath.append(
-                        PresentationPathDestination(MyDialog.shareOptions, type: .confirmationDialog, anchor: shareAnchor)
+                    router.modalPath.append(
+                        ModalPathDestination(MyDialog.shareOptions, type: .confirmationDialog, anchor: shareAnchor)
                     )
                 }
                 .confirmationDialogAnchor(shareAnchor)
             }
 
             Section {
-                Button("Dismiss presentation path") {
-                    router.homeTabPath = []
-                    router.tabPath = []
-                    router.presentationPath = []
-                }
+                Button("Dismiss modal path") {
+                router.homeTabPath = []
+                router.tabPath = []
+                router.modalPath = []
             }
+        }
         }
         .navigationTitle("Feature D")
         .navigationBarTitleDisplayMode(.inline)
@@ -58,5 +58,5 @@ struct FeatureDView: View {
     NavigationStack {
         FeatureDView()
     }
-    .previewRouter()
+        .previewRouter()
 }

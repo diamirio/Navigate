@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Describes a complete alert (title, actions and message) presented by a `PresentationStack`.
+/// Describes a complete alert (title, actions and message) presented by a `ModalStack`.
 ///
 /// Return it from the closure of `alertDestination(for:content:)`, typically from one `switch`
 /// over your destination type, so everything that belongs to one alert stays together:
@@ -82,7 +82,7 @@ public struct AlertContent {
     }
 }
 
-/// Describes a complete confirmation dialog (title, actions and message) presented by a `PresentationStack`.
+/// Describes a complete confirmation dialog (title, actions and message) presented by a `ModalStack`.
 ///
 /// Return it from the closure of `confirmationDialogDestination(for:content:)`.
 /// See `AlertContent` for the recommended `switch` style.

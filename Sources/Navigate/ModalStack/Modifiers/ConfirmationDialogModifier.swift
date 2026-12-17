@@ -12,15 +12,15 @@ import SwiftUI
 /// Every other dialog (e.g. appended to the path in code) is presented here, pointing at its anchor,
 /// see `confirmationDialogAnchor(_:)`.
 struct ConfirmationDialogModifier: ViewModifier {
-    let path: [PresentationPathDestination]
+    let path: [ModalPathDestination]
 
     let idx: Int
 
-    let mapping: PresentationMappingStorage
+    let mapping: ModalMappingStorage
 
     /// The alert or confirmation dialog on screen at this level
     @Binding
-    var presentedDialog: PresentationPathDestination?
+    var presentedDialog: ModalPathDestination?
 
     @Environment(\.dialogDidDismiss)
     private var dialogDidDismiss
@@ -36,7 +36,7 @@ struct ConfirmationDialogModifier: ViewModifier {
     @State
     private var linkAnchors = Set<AnyHashable>()
 
-    private func resolve(_ path: [PresentationPathDestination]) -> (item: PresentationPathDestination, content: ConfirmationDialogContent)? {
+    private func resolve(_ path: [ModalPathDestination]) -> (item: ModalPathDestination, content: ConfirmationDialogContent)? {
         guard path.count > idx && path[idx].type == .confirmationDialog else { return nil }
         let item = path[idx]
         guard let content = mapping.confirmationDialogMapping[ObjectIdentifier(type(of: item.destination))] else {

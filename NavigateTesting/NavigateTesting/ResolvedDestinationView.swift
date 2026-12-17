@@ -40,11 +40,10 @@ extension View {
         }
     }
     
-    /// All presentation destinations of the app:
-    /// sheets / full screen covers wrapped in NavigationStack to support SwiftUI navigation and toolbar,
+    /// All ModalDestinations wrapped in NavigationStack to support SwiftUI navigation and toolbar,
     /// plus alerts and confirmation dialogs (see `ResolvedAlert.swift`)
-    func myPresentationDestinations() -> some View {
-        self.presentationDestination(for: MyDestination.self) { destination in
+    func myModalDestinations() -> some View {
+        self.modalDestination(for: MyDestination.self) { destination in
             NavigationStack {
                 ResolvedDestinationView(destination: destination)
                     .myNavigatationDestinations()

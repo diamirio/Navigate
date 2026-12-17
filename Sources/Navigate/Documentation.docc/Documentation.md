@@ -2,7 +2,7 @@
 Simple navigation for SwiftUI
 
 ## Overview
-Navigate is a Swift navigation library that enables high-level modularization using `NavigationDestination` protocol. It introduces `PresentationStack`, which works exactly like SwiftUI `NavigationStack` and allows you to display multiple **Sheets** and **FullScreenCovers** on top of each other, as well as **Alerts** and **Confirmation Dialogs** on top of them.
+Navigate is a Swift navigation library that enables high-level modularization using `NavigationDestination` protocol. It introduces `ModalStack`, which works exactly like SwiftUI `NavigationStack` and allows you to display multiple **Sheets** and **FullScreenCovers** on top of each other, as well as **Alerts** and **Confirmation Dialogs** on top of them.
 
 @Image(source: dismiss-all, alt: "Dismiss all animation with path binding.")
 
@@ -58,21 +58,21 @@ extension FullScreenCoverLink {
 }
 ```
 
-### PresentationStack
+### ModalStack
 #### Definition
-Those `MyDestination`s need to be applied to the first element within a `PresentationStack` similar to SwiftUI's `NavigationStack`.
+Those `MyDestination`s need to be applied to the first element within a `ModalStack` similar to SwiftUI's `NavigationStack`.
 
 ```swift
-@State var presentationPath: [PresentationPathDestination] = []
+@State var modalPath: [ModalPathDestination] = []
 
 var body: some View {
-    PresentationStack(path: $presentationPath) {
+    ModalStack(path: $modalPath) {
         List {
             SheetLink(destination: .featureB) {
                 Text("Sheet to feature B")
             }
         }
-        .myPresentationDestinations() // register all presentation destinations
+        .myModalDestinations() // register all modal destinations
     }
 }
 ```
@@ -101,9 +101,9 @@ extension View {
         }
     }
     
-    /// All presentation destinations wrapped in NavigationStack to support SwiftUI navigation and toolbar
-    func myPresentationDestinations() -> some View {
-        self.presentationDestination(for: MyDestination.self) { destination in
+    /// All ModalDestinations wrapped in NavigationStack to support SwiftUI navigation and toolbar
+    func myModalDestinations() -> some View {
+        self.modalDestination(for: MyDestination.self) { destination in
             switch destination {
             case .featureA:
                 NavigationStack {
@@ -124,7 +124,7 @@ extension View {
 ```
 
 ### Alerts and confirmation dialogs
-Alerts and confirmation dialogs are part of the `PresentationStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllPresentations` / your path binding control them like any other presentation.
+Alerts and confirmation dialogs are part of the `ModalStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllModals` / your path binding control them like any other presentation.
 
 Define them as `NavigationDestination`s and describe each one completely (title, actions and message) in **one** `switch`:
 
@@ -157,17 +157,17 @@ extension MyAlert {
 }
 ```
 
-Register them next to your other presentation destinations. Use a `ViewModifier` if the actions need values from the environment:
+Register them next to your other modal destinations. Use a `ViewModifier` if the actions need values from the environment:
 
 ```swift
 struct MyAlertDestinations: ViewModifier {
-    @Environment(\.dismissAllPresentations)
-    private var dismissAllPresentations
+    @Environment(\.dismissAllModals)
+    private var dismissAllModals
 
     func body(content: Content) -> some View {
         content
             .alertDestination(for: MyAlert.self) { alert in
-                alert.content(dismissAll: dismissAllPresentations)
+                alert.content(dismissAll: dismissAllModals)
             }
             .confirmationDialogDestination(for: MyDialog.self) { dialog in
                 dialog.content() // returns a ConfirmationDialogContent
@@ -183,30 +183,20 @@ AlertLink(destination: .deleteItem(name: "Feature B"), role: .destructive) {
     Text("Delete feature B")
 }
 
-path.append(PresentationPathDestination(MyAlert.logout, type: .alert))
+path.append(ModalPathDestination(MyAlert.logout, type: .alert))
 ```
 
 A confirmation dialog shown as a popover (iPad, and iPhone since iOS 26) points at the `ConfirmationDialogLink` that presented it. A dialog you add to the path in code points at the whole screen or sheet, unless you give it an `anchor` and mark the view it belongs to with the same ID:
 
 ```swift
 Button("Share") {
-    path.append(PresentationPathDestination(MyDialog.share, type: .confirmationDialog, anchor: "share"))
+    path.append(ModalPathDestination(MyDialog.share, type: .confirmationDialog, anchor: "share"))
 }
 .confirmationDialogAnchor("share")
 ```
 
-Changes of the path made in an alert or dialog action (e.g. `dismissAllPresentations()` or presenting a sheet) are applied once the alert finished its dismiss animation.
+Changes of the path made in an alert or dialog action (e.g. `dismissAllModals()` or presenting a sheet) are applied once the alert finished its dismiss animation.
 
-### Migrating from ModalStack
-The modal API was renamed to "Presentation" when alerts and confirmation dialogs were added. The old names are still available but deprecated:
-
-| Before | Now |
-|---|---|
-| `ModalStack` | `PresentationStack` |
-| `ModalPathDestination` | `PresentationPathDestination` |
-| `ModalType` | `PresentationType` |
-| `.modalDestination(for:)` | `.presentationDestination(for:)` |
-| `\.dismissAllModals` | `\.dismissAllPresentations` |
 
 ### Available SwiftUI links
 Use the `NavigationLink`, `SheetLink`, `FullScreenCoverLink`, `AlertLink` and `ConfirmationDialogLink`

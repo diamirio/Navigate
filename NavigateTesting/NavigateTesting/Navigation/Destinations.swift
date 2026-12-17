@@ -29,10 +29,10 @@ enum MyAlert: NavigationDestination {
 
 enum MyDialog: NavigationDestination {
     case shareOptions
-
+    
     var id: Self { self }
 }
-
+    
 extension NavigationLink where Destination == Never {
     
     /// NavigationLink init for `Navigate` framework

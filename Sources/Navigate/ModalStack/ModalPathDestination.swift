@@ -1,5 +1,5 @@
 //
-//  PresentationPathDestination.swift
+//  AnyNavigationDestination.swift
 //  Navigate
 //
 //  Created by Dominik Arnhof on 12.06.25.
@@ -7,24 +7,24 @@
 
 import SwiftUI
 
-/// Helper for holding the `destination` with the presentation type
-/// Needed for binding the path of the `PresentationStack`
-public struct PresentationPathDestination: NavigationDestination {
+/// Helper for holding the `destination` with the modal presentation type
+/// Needed for binding the path of the `ModalStack`
+public struct ModalPathDestination: NavigationDestination {
     public let destination: any NavigationDestination
-    public let type: PresentationType
+    public let type: ModalType
 
     /// The view a confirmation dialog points at when it is shown as a popover, marked with
     /// `confirmationDialogAnchor(_:)` (not part of equality). Other presentation types ignore it.
     public let anchor: AnyHashable?
 
     public let onDismiss: (() -> Void)?
-
+    
     /// Unique per presentation (not part of equality), used to handle each dismissal exactly once
     let presentationID = UUID()
 
     public init<D: NavigationDestination>(
         _ destination: D,
-        type: PresentationType,
+        type: ModalType,
         anchor: AnyHashable? = nil,
         onDismiss: (() -> Void)? = nil
     ) {
@@ -33,23 +33,23 @@ public struct PresentationPathDestination: NavigationDestination {
         self.anchor = anchor
         self.onDismiss = onDismiss
     }
-
+    
     func unwrap<D: NavigationDestination>() -> D {
         destination as! D
     }
-
+    
     public func unwrap<D: NavigationDestination>(_ type: D.Type) -> D? {
         destination as? D
     }
-
+    
     public var id: AnyHashable {
         destination.id as! AnyHashable
     }
-
-    public static func == (lhs: PresentationPathDestination, rhs: PresentationPathDestination) -> Bool {
+    
+    public static func == (lhs: ModalPathDestination, rhs: ModalPathDestination) -> Bool {
         lhs.destination.hashValue == rhs.destination.hashValue
     }
-
+    
     public func hash(into hasher: inout Hasher) {
         hasher.combine(destination)
     }
