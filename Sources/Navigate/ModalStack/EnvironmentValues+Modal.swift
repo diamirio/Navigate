@@ -23,10 +23,11 @@ extension EnvironmentValues {
     @Entry
     var dialogDidDismiss: (ModalPathDestination, Int, [ModalPathDestination]) -> Void = { _, _, _ in }
 
-    /// Whether an alert may be presented now: not while the stack holds the path
-    /// after an alert got dismissed, and never again once its own dismissal was handled.
+    /// Whether an alert may be presented now at an index of the path: not while the stack holds the path
+    /// after an alert got dismissed, never again once its own dismissal was handled, and only at the index
+    /// it was first shown at (it moves down when the sheet beneath it leaves the path, but is dismissed with that sheet).
     @Entry
-    var canPresentDialog: (ModalPathDestination) -> Bool = { _ in true }
+    var canPresentDialog: (ModalPathDestination, Int) -> Bool = { _, _ in true }
 
     /// Dismisses every sheet, full screen cover and alert of the enclosing `ModalStack`
 	@Entry

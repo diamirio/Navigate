@@ -37,7 +37,7 @@ struct AlertModifier: ViewModifier {
     func body(content: Content) -> some View {
         let renderedPath = path
         // Inside a sheet the rendered path can still be the one from before a dismissal, see `canPresentDialog`
-        let resolved = resolve(renderedPath).flatMap { canPresentDialog($0.item) ? $0 : nil }
+        let resolved = resolve(renderedPath).flatMap { canPresentDialog($0.item, idx) ? $0 : nil }
         let alert = presentedDialog.blocks(resolved?.item) ? nil : resolved
 
         let isPresented = Binding {
