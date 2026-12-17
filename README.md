@@ -140,60 +140,85 @@ extension View {
 ## Alerts
 Alerts are part of the `ModalStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllModals` / your path binding control them like any other presentation.
 
-Define them as `NavigationDestination`s and describe them with a type conforming to `AlertContent`. Like `View.body`, `actions` and `message` are view builders, so you can `switch` over the destination in them. `message` is optional:
+Define them as `NavigationDestination`s. Conform one type per case to `AlertContent` — like `View.body`, `actions` and `message` are view builders. `message` is optional:
 
 ```swift
 enum MyAlert: NavigationDestination {
-    case deleteItem(name: String)
+    case deleteItem(name: String, confirm: Action)
     case logout
 
     var id: Self { self }
 }
 
-struct MyAlertContent: AlertContent {
-    let alert: MyAlert
-    let dismissAll: () -> Void
+struct DeleteItemAlert: AlertContent {
+    let name: String
+    let confirm: Action
 
-    var title: Text {
-        switch alert {
-        case .deleteItem(let name): Text("Delete \(name)?")
-        case .logout: Text("Log out?")
-        }
-    }
+    var title: Text { Text("Delete \(name)?") }
 
+    @ViewBuilder
     var actions: some View {
-        switch alert {
-        case .deleteItem:
-            Button("Delete", role: .destructive) { /* delete */ }
-            Button("Cancel", role: .cancel) {}
-        case .logout:
-            Button("Log out", role: .destructive) { dismissAll() }
-            Button("Cancel", role: .cancel) {}
-        }
+        Button("Delete", role: .destructive) { confirm.run() }
+        Button("Cancel", role: .cancel) {}
     }
 
+    @ViewBuilder
     var message: some View {
-        if case .deleteItem = alert {
-            Text("This cannot be undone.")
-        }
+        Text("This cannot be undone.")
+    }
+}
+
+struct LogoutAlert: AlertContent {
+    var title: Text { Text("Log out?") }
+
+    @ViewBuilder
+    var actions: some View { LogoutActions() }
+}
+
+private struct LogoutActions: View {
+    @Environment(\.dismissAllModals)
+    private var dismissAllModals
+
+    var body: some View {
+        Button("Log out", role: .destructive) { dismissAllModals() }
+        Button("Cancel", role: .cancel) {}
     }
 }
 ```
 
-If the alert needs nothing from outside, the destination can conform itself (`extension MyAlert: AlertContent`).
+`AlertContent` itself isn't a `View`, so it can't read `@Environment` directly. Values already in Navigate's environment (like `dismissAllModals`, or your own path binding) don't need to be threaded through the registration closure — a small `View` embedded in `actions`, like `LogoutActions` above, just reads them where it's used.
 
-Register them next to your other modal destinations. Use a `ViewModifier` if the actions need values from the environment:
+### Passing an action from the call site
+Some alerts need something only the presenting view knows how to do — e.g. which item to delete. Since `NavigationDestination` requires `Hashable`, a plain closure can't be an associated value directly. `Action` wraps one so it can be:
 
 ```swift
-struct MyAlertDestinations: ViewModifier {
-    @Environment(\.dismissAllModals)
-    private var dismissAllModals
+public struct Action: Identifiable, Hashable {
+    public let id: UUID
+    public func run()
+}
+```
 
-    func body(content: Content) -> some View {
-        content
-            .alertDestination(for: MyAlert.self) { alert in
-                MyAlertContent(alert: alert, dismissAll: dismissAllModals)
+Two `Action`s are only equal if they're the exact same instance (identity-based), so embedding one doesn't break the destination's `Hashable` conformance. Attach it wherever you construct the destination:
+
+```swift
+AlertLink(destination: .deleteItem(name: item.name, confirm: Action { viewModel.delete(item) }), role: .destructive) {
+    Text("Delete \(item.name)")
+}
+```
+
+Register alerts next to your other modal destinations. Since callbacks either come from the environment (inside each `AlertContent`) or travel with the destination (`Action`), no `ViewModifier` is needed just to supply them — a plain function is enough:
+
+```swift
+extension View {
+    func myAlertDestinations() -> some View {
+        alertDestination(for: MyAlert.self) { alert in
+            switch alert {
+            case .deleteItem(let name, let confirm):
+                DeleteItemAlert(name: name, confirm: confirm)
+            case .logout:
+                LogoutAlert()
             }
+        }
     }
 }
 ```
@@ -201,8 +226,8 @@ struct MyAlertDestinations: ViewModifier {
 Present them with `AlertLink` (convenience initializers work like the ones for `SheetLink`) or programmatically:
 
 ```swift
-AlertLink(destination: .deleteItem(name: "Feature B"), role: .destructive) {
-    Text("Delete feature B")
+AlertLink(destination: .logout, role: .destructive) {
+    Text("Log out")
 }
 
 path.append(ModalPathDestination(MyAlert.logout, type: .alert))
