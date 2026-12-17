@@ -7,64 +7,23 @@ import SwiftUI
 
 /// Describes a complete alert (title, actions and message) presented by a `ModalStack`.
 ///
-/// Return it from the closure of `alertDestination(for:content:)`.
-public struct AlertContent {
-    let title: Text
-    let actions: AnyView
-    let message: AnyView?
+/// Conform a type to it and return an instance from the closure of `alertDestination(for:content:)`.
+/// Like `View.body`, `actions` and `message` are view builders, so you can `switch` over your destination in them.
+/// `message` is optional.
+@MainActor
+public protocol AlertContent {
+    associatedtype Actions: View
+    associatedtype Message: View
 
-    private init(title: Text, actions: AnyView, message: AnyView?) {
-        self.title = title
-        self.actions = actions
-        self.message = message
-    }
+    var title: Text { get }
 
-    public init<A: View, M: View>(
-        _ title: Text,
-        @ViewBuilder actions: () -> A,
-        @ViewBuilder message: () -> M
-    ) {
-        self.init(title: title, actions: AnyView(actions()), message: AnyView(message()))
-    }
+    @ViewBuilder
+    var actions: Actions { get }
 
-    public init<A: View>(
-        _ title: Text,
-        @ViewBuilder actions: () -> A
-    ) {
-        self.init(title: title, actions: AnyView(actions()), message: nil)
-    }
-
-    public init<A: View, M: View>(
-        _ titleKey: LocalizedStringKey,
-        @ViewBuilder actions: () -> A,
-        @ViewBuilder message: () -> M
-    ) {
-        self.init(Text(titleKey), actions: actions, message: message)
-    }
-
-    public init<A: View>(
-        _ titleKey: LocalizedStringKey,
-        @ViewBuilder actions: () -> A
-    ) {
-        self.init(Text(titleKey), actions: actions)
-    }
-
-    @_disfavoredOverload
-    public init<S: StringProtocol, A: View, M: View>(
-        _ title: S,
-        @ViewBuilder actions: () -> A,
-        @ViewBuilder message: () -> M
-    ) {
-        self.init(Text(title), actions: actions, message: message)
-    }
-
-    @_disfavoredOverload
-    public init<S: StringProtocol, A: View>(
-        _ title: S,
-        @ViewBuilder actions: () -> A
-    ) {
-        self.init(Text(title), actions: actions)
-    }
+    @ViewBuilder
+    var message: Message { get }
 }
 
-
+extension AlertContent where Message == EmptyView {
+    public var message: EmptyView { EmptyView() }
+}

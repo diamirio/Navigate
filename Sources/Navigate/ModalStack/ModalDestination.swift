@@ -23,10 +23,10 @@ private struct ModalDestinationModifier<D: NavigationDestination, V: View>: View
 
 private struct AlertDestinationModifier<D: NavigationDestination>: ViewModifier {
     let destination: D.Type
-    let mapping: @MainActor (D) -> AlertContent
+    let mapping: @MainActor (D) -> any AlertContent
 
     func body(content: Content) -> some View {
-        let closure = { @MainActor (anyDestination: ModalPathDestination) -> AlertContent in
+        let closure = { @MainActor (anyDestination: ModalPathDestination) -> any AlertContent in
             mapping(anyDestination.unwrap())
         }
         content.transformPreference(ModalMappingPreferenceKey.self) { mapping in
@@ -47,7 +47,7 @@ extension View {
     /// Registers the alert to present for a `NavigationDestination` type in a `ModalStack`
     public func alertDestination<D: NavigationDestination>(
         for data: D.Type,
-        content: @MainActor @escaping (D) -> AlertContent
+        content: @MainActor @escaping (D) -> any AlertContent
     ) -> some View {
         modifier(AlertDestinationModifier(destination: data, mapping: content))
     }

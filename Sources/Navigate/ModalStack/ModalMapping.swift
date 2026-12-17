@@ -21,7 +21,7 @@ struct ModalMappingPreferenceKey: PreferenceKey {
 struct ModalMappingStorage: Equatable {
     /// Sheets and full screen covers
     var viewMapping: [ObjectIdentifier: @MainActor (ModalPathDestination) -> any View] = [:]
-    var alertMapping: [ObjectIdentifier: @MainActor (ModalPathDestination) -> AlertContent] = [:]
+    var alertMapping: [ObjectIdentifier: @MainActor (ModalPathDestination) -> any AlertContent] = [:]
 
 	static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.viewMapping.keys == rhs.viewMapping.keys

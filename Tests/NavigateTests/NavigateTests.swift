@@ -57,41 +57,56 @@ enum TestAlert: NavigationDestination {
     } onDismiss: {}
 }
 
-@MainActor
-@Test func alertContentKeepsTitleAndOptionalMessage() {
-    let withMessage = AlertContent("Delete?") {
-        Button("Delete", role: .destructive) {}
-        Button("Cancel", role: .cancel) {}
-    } message: {
-        Text("This cannot be undone.")
-    }
-    let withoutMessage = AlertContent(Text("Log out?")) {
-        Button("OK") {}
-    }
+/// Conformer with a `switch` in every part, like a real destination
+struct TestAlertContent: AlertContent {
+    let alert: TestAlert
+    let present: (TestAlert) -> Void
 
-    #expect(withMessage.message != nil)
-    #expect(withoutMessage.message == nil)
-}
-
-@MainActor
-@Test func alertContentCanBeReturnedFromOneSwitch() {
-    func content(for alert: TestAlert) -> AlertContent {
+    var title: Text {
         switch alert {
-        case .delete(let name):
-            AlertContent("Delete \(name)?") {
-                Button("Delete", role: .destructive) {}
-            } message: {
-                Text("This cannot be undone.")
-            }
-        case .logout:
-            AlertContent("Log out?") {
-                Button("Log out") {}
-            }
+        case .delete(let name): Text("Delete \(name)?")
+        case .logout: Text("Log out?")
         }
     }
 
-    #expect(content(for: .delete(name: "A")).message != nil)
-    #expect(content(for: .logout).message == nil)
+    var actions: some View {
+        switch alert {
+        case .delete(let name):
+            if name.isEmpty {
+                Button("Retry") { present(.delete(name: "A")) }
+            }
+            Button("Delete", role: .destructive) {}
+            Button("Cancel", role: .cancel) {}
+        case .logout:
+            Button("Log out") {}
+        }
+    }
+
+    var message: some View {
+        if case .delete = alert {
+            Text("This cannot be undone.")
+        }
+    }
+}
+
+/// Conformer without `message`
+extension TestAlert: AlertContent {
+    var title: Text { Text("Title") }
+
+    var actions: some View {
+        Button("OK") {}
+    }
+}
+
+@MainActor
+@Test func alertContentSwitchesPerDestination() {
+    #expect(TestAlertContent(alert: .logout, present: { _ in }).title == Text("Log out?"))
+    #expect(TestAlertContent(alert: .delete(name: "A"), present: { _ in }).title != Text("Log out?"))
+}
+
+@MainActor
+@Test func alertContentWithoutMessageUsesEmptyView() {
+    #expect(type(of: TestAlert.logout.message) == EmptyView.self)
 }
 
 @Test func modalPathDestinationStoresAlertType() {
@@ -115,7 +130,7 @@ enum TestAlert: NavigationDestination {
 @Test func mappingStorageMergesAndComparesAlertMappings() {
     var value = ModalMappingStorage()
     var next = ModalMappingStorage()
-    next.alertMapping[ObjectIdentifier(TestAlert.self)] = { _ in AlertContent("Title") { Button("OK") {} } }
+    next.alertMapping[ObjectIdentifier(TestAlert.self)] = { _ in TestAlert.logout }
 
     #expect(value != next)
 

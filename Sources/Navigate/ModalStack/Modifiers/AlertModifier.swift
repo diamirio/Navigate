@@ -24,7 +24,7 @@ struct AlertModifier: ViewModifier {
     @Environment(\.canPresentDialog)
     private var canPresentDialog
 
-    private func resolve(_ path: [ModalPathDestination]) -> (item: ModalPathDestination, content: AlertContent)? {
+    private func resolve(_ path: [ModalPathDestination]) -> (item: ModalPathDestination, content: any AlertContent)? {
         guard path.count > idx && path[idx].type == .alert else { return nil }
         let item = path[idx]
         guard let content = mapping.alertMapping[ObjectIdentifier(type(of: item.destination))] else {
@@ -54,9 +54,9 @@ struct AlertModifier: ViewModifier {
 
         content
             .alert(alert?.content.title ?? Text(verbatim: ""), isPresented: isPresented) {
-                alert?.content.actions
+                alert?.content.anyActions
             } message: {
-                alert?.content.message
+                alert?.content.anyMessage
             }
             .task(id: alert?.item.presentationID) {
                 if let item = alert?.item {
@@ -64,4 +64,9 @@ struct AlertModifier: ViewModifier {
                 }
             }
     }
+}
+
+private extension AlertContent {
+    var anyActions: AnyView { AnyView(actions) }
+    var anyMessage: AnyView { AnyView(message) }
 }

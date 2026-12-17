@@ -140,7 +140,7 @@ extension View {
 ## Alerts
 Alerts are part of the `ModalStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllModals` / your path binding control them like any other presentation.
 
-Define them as `NavigationDestination`s and describe each one completely (title, actions and message) in **one** `switch`:
+Define them as `NavigationDestination`s and describe them with a type conforming to `AlertContent`. Like `View.body`, `actions` and `message` are view builders, so you can `switch` over the destination in them. `message` is optional:
 
 ```swift
 enum MyAlert: NavigationDestination {
@@ -150,26 +150,37 @@ enum MyAlert: NavigationDestination {
     var id: Self { self }
 }
 
-extension MyAlert {
-    @MainActor
-    func content(dismissAll: @escaping () -> Void) -> AlertContent {
-        switch self {
-        case .deleteItem(let name):
-            AlertContent("Delete \(name)?") {
-                Button("Delete", role: .destructive) { /* delete */ }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This cannot be undone.")
-            }
+struct MyAlertContent: AlertContent {
+    let alert: MyAlert
+    let dismissAll: () -> Void
+
+    var title: Text {
+        switch alert {
+        case .deleteItem(let name): Text("Delete \(name)?")
+        case .logout: Text("Log out?")
+        }
+    }
+
+    var actions: some View {
+        switch alert {
+        case .deleteItem:
+            Button("Delete", role: .destructive) { /* delete */ }
+            Button("Cancel", role: .cancel) {}
         case .logout:
-            AlertContent("Log out?") {
-                Button("Log out", role: .destructive) { dismissAll() }
-                Button("Cancel", role: .cancel) {}
-            }
+            Button("Log out", role: .destructive) { dismissAll() }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    var message: some View {
+        if case .deleteItem = alert {
+            Text("This cannot be undone.")
         }
     }
 }
 ```
+
+If the alert needs nothing from outside, the destination can conform itself (`extension MyAlert: AlertContent`).
 
 Register them next to your other modal destinations. Use a `ViewModifier` if the actions need values from the environment:
 
@@ -181,7 +192,7 @@ struct MyAlertDestinations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alertDestination(for: MyAlert.self) { alert in
-                alert.content(dismissAll: dismissAllModals)
+                MyAlertContent(alert: alert, dismissAll: dismissAllModals)
             }
     }
 }
