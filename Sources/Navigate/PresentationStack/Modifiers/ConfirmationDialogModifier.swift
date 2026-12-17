@@ -7,6 +7,10 @@ import SwiftUI
 
 /// Presents the confirmation dialog at `idx` of the path (if any). Confirmation dialogs are always the last element
 /// of the path, so there is no nested presentation level inside the dialog.
+///
+/// A dialog presented by a `ConfirmationDialogLink` that is on screen is attached to the link's button.
+/// Every other dialog (e.g. appended to the path in code) is presented here, pointing at its anchor,
+/// see `confirmationDialogAnchor(_:)`.
 struct ConfirmationDialogModifier: ViewModifier {
     let path: [PresentationPathDestination]
 
@@ -27,6 +31,10 @@ struct ConfirmationDialogModifier: ViewModifier {
     /// The anchor of the last dialog, so the dialog keeps pointing at it while it is dismissed
     @State
     private var lastAnchor: AnyHashable?
+
+    /// Anchor IDs of the `ConfirmationDialogLink`s on screen at this level, see `ConfirmationDialogLinkContext`
+    @State
+    private var linkAnchors = Set<AnyHashable>()
 
     private func resolve(_ path: [PresentationPathDestination]) -> (item: PresentationPathDestination, content: ConfirmationDialogContent)? {
         guard path.count > idx && path[idx].type == .confirmationDialog else { return nil }
@@ -59,7 +67,27 @@ struct ConfirmationDialogModifier: ViewModifier {
         // Without a dialog to present, the one on screen (if any) is being dismissed and keeps its position
         let anchor = dialog.map { $0.item.anchor } ?? lastAnchor
 
+        // A dialog presented by a link that is on screen is attached to the link's button, see `ConfirmationDialogLink`
+        let hostedByLink = anchor.map { linkAnchors.contains($0) } ?? false
+        let levelIsPresented = Binding {
+            dialog != nil && !hostedByLink
+        } set: { presented in
+            isPresented.wrappedValue = presented
+        }
+
+        let linkContext = ConfirmationDialogLinkContext(
+            setLinkOnScreen: { [$linkAnchors] anchor, onScreen in
+                if onScreen {
+                    $linkAnchors.wrappedValue.insert(anchor)
+                } else {
+                    $linkAnchors.wrappedValue.remove(anchor)
+                }
+            },
+            dialog: dialog.map { LinkedConfirmationDialog(anchor: $0.item.anchor, content: $0.content, isPresented: isPresented) }
+        )
+
         content
+            .environment(\.confirmationDialogLinkContext, linkContext)
             .overlayPreferenceValue(ConfirmationDialogAnchorKey.self) { anchors in
                 GeometryReader { proxy in
                     // Bounds of the dialog's anchor, or of this whole level if it has none (or it isn't on screen)
@@ -68,7 +96,7 @@ struct ConfirmationDialogModifier: ViewModifier {
                         .frame(width: bounds.width, height: bounds.height)
                         .confirmationDialog(
                             dialog?.content.title ?? Text(verbatim: ""),
-                            isPresented: isPresented,
+                            isPresented: levelIsPresented,
                             titleVisibility: dialog?.content.titleVisibility ?? .automatic
                         ) {
                             dialog?.content.actions

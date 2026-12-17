@@ -32,4 +32,29 @@ extension EnvironmentValues {
     /// Dismisses every sheet, full screen cover, alert and confirmation dialog of the enclosing `PresentationStack`
     @Entry
     public var dismissAllPresentations: () -> Void = {}
+
+    /// The confirmation dialog state of the enclosing presentation level, for its `ConfirmationDialogLink`s.
+    /// Every level (root, sheet, full screen cover) provides its own, so a link only sees the dialog of its level.
+    @Entry
+    var confirmationDialogLinkContext: ConfirmationDialogLinkContext? = nil
+}
+
+/// Lets a `ConfirmationDialogLink` present the dialog it put into the path on its own button.
+///
+/// Links register their anchor ID while they are on screen. A dialog whose link is on screen is presented
+/// by that link, every other dialog by the level itself. This can't be a preference: links in a toolbar are
+/// hosted outside of the level's view hierarchy.
+struct ConfirmationDialogLinkContext {
+    /// Marks the link with the given anchor ID as on screen (`true`) or gone (`false`)
+    let setLinkOnScreen: (AnyHashable, Bool) -> Void
+
+    /// The confirmation dialog to present at the level (if any)
+    let dialog: LinkedConfirmationDialog?
+}
+
+/// A confirmation dialog of a level, presented by the link whose ID is its `anchor`
+struct LinkedConfirmationDialog {
+    let anchor: AnyHashable?
+    let content: ConfirmationDialogContent
+    let isPresented: Binding<Bool>
 }

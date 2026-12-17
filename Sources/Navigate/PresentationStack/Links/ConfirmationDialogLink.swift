@@ -7,6 +7,9 @@ import SwiftUI
 
 /// A view that controls a presentation as a Confirmation Dialog in a `PresentationStack`.
 /// The dialog content is registered with `confirmationDialogDestination(for:content:)`.
+///
+/// The dialog is attached to the link's button, so when it is shown as a popover (iPad, and iPhone since iOS 26)
+/// it points at the link. If the link is no longer on screen, the `PresentationStack` presents the dialog instead.
 public struct ConfirmationDialogLink<Label: View>: View {
     private let label: Label
     private let destination: any NavigationDestination
@@ -16,7 +19,10 @@ public struct ConfirmationDialogLink<Label: View>: View {
     @Environment(\.present)
     private var present
 
-    /// The link is the anchor of its dialog, see `confirmationDialogAnchor(_:)`
+    @Environment(\.confirmationDialogLinkContext)
+    private var linkContext
+
+    /// Identifies the dialogs presented by this link, as their anchor
     @State
     private var anchorID = UUID()
 
@@ -33,11 +39,28 @@ public struct ConfirmationDialogLink<Label: View>: View {
     }
 
     public var body: some View {
+        // The dialog of this level, if this link presented it
+        let dialog = linkContext?.dialog.flatMap { $0.anchor == AnyHashable(anchorID) ? $0 : nil }
+
         Button(role: role) {
             present(destination, .confirmationDialog, onDismiss, anchorID)
         } label: {
             label
         }
-        .confirmationDialogAnchor(anchorID)
+        .confirmationDialog(
+            dialog?.content.title ?? Text(verbatim: ""),
+            isPresented: dialog?.isPresented ?? .constant(false),
+            titleVisibility: dialog?.content.titleVisibility ?? .automatic
+        ) {
+            dialog?.content.actions
+        } message: {
+            dialog?.content.message
+        }
+        .onAppear {
+            linkContext?.setLinkOnScreen(anchorID, true)
+        }
+        .onDisappear {
+            linkContext?.setLinkOnScreen(anchorID, false)
+        }
     }
 }

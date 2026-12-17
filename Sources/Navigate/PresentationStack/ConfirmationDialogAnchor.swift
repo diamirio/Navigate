@@ -11,7 +11,7 @@ extension View {
     ///
     /// A confirmation dialog shown as a popover (iPad, and iPhone since iOS 26) points at its anchor.
     /// Without one it points at the whole screen, sheet or full screen cover it is presented on.
-    /// A `ConfirmationDialogLink` is the anchor of its own dialog, so it needs no anchor.
+    /// A `ConfirmationDialogLink` presents its dialog on its own button, so it needs no anchor.
     ///
     /// ```swift
     /// Button("Delete") {
