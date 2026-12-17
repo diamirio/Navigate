@@ -1,14 +1,14 @@
 ---
 name: navigate
-description: Integrate and use the Navigate SwiftUI navigation library (diamirio/Navigate) — NavigationDestination enums, ModalStack for stacked sheets, full-screen covers, alerts and confirmation dialogs, SheetLink / FullScreenCoverLink / AlertLink / ConfirmationDialogLink, modalDestination / alertDestination / confirmationDialogDestination registration, AlertContent / ConfirmationDialogContent, programmatic modal paths, onDismiss and dismissAllModals. Use when adding Navigate to an app or package, defining destinations, presenting or dismissing sheets/covers/alerts/dialogs, wiring a router, testing navigation state, or debugging a modal that shows nothing or won't stack. Triggers on "Navigate", "ModalStack", "SheetLink", "FullScreenCoverLink", "AlertLink", "ConfirmationDialogLink", "ModalPathDestination", "modalDestination", "alertDestination", "NavigationDestination".
+description: Integrate and use the Navigate SwiftUI navigation library (diamirio/Navigate) — NavigationDestination enums, ModalStack for stacked sheets, full-screen covers and alerts, SheetLink / FullScreenCoverLink / AlertLink, modalDestination / alertDestination registration, AlertContent, programmatic modal paths, onDismiss and dismissAllModals. Use when adding Navigate to an app or package, defining destinations, presenting or dismissing sheets/covers/alerts, wiring a router, testing navigation state, or debugging a modal that shows nothing or won't stack. Triggers on "Navigate", "ModalStack", "SheetLink", "FullScreenCoverLink", "AlertLink", "ModalPathDestination", "modalDestination", "alertDestination", "NavigationDestination".
 ---
 
 # Navigate — integration & usage
 
 Navigate is a small SwiftUI library that (1) lets you navigate by **values** from a shared
 `NavigationDestination` enum, so feature modules never import each other, and (2) adds
-`ModalStack`, which works like `NavigationStack` but for **sheets, full-screen covers,
-alerts and confirmation dialogs stacked on top of each other**, driven by a bindable path.
+`ModalStack`, which works like `NavigationStack` but for **sheets, full-screen covers
+and alerts stacked on top of each other**, driven by a bindable path.
 
 Source of truth: `Sources/Navigate/`. Working sample app: [Navigate-Example](https://github.com/diamirio/Navigate-Example) (see
 `MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`, `ResolvedAlert.swift`).
@@ -123,7 +123,7 @@ extension View {
                     .appNavigationDestinations()
             }
         }
-        .modifier(AppAlertDestinations())   // alerts / dialogs (step 7)
+        .modifier(AppAlertDestinations())   // alerts (step 7)
     }
 }
 ```
@@ -149,11 +149,11 @@ struct RootView: View {
 ```
 
 Critical rules:
-- **Register `modalDestination(for:)` (and `alertDestination(for:)` / `confirmationDialogDestination(for:)`) on the ModalStack's root content**, not inside presented
+- **Register `modalDestination(for:)` (and `alertDestination(for:)`) on the ModalStack's root content**, not inside presented
   modals. Registrations travel up via a preference key and are only read at the ModalStack
   root; registrations inside a sheet are never seen.
 - Use **one** `ModalStack` near the app root. Every sheet/cover presented through it can present
-  further sheets/covers/alerts/dialogs; nesting is handled internally.
+  further sheets/covers/alerts; nesting is handled internally.
 - `.navigationDestination(for:)` still must be applied inside each `NavigationStack`
   (including the one wrapping each modal, as shown in step 4).
 
@@ -175,7 +175,7 @@ List {
 }
 ```
 
-`SheetLink` / `FullScreenCoverLink` / `AlertLink` / `ConfirmationDialogLink` render as a `Button`; style them like one. They only work
+`SheetLink` / `FullScreenCoverLink` / `AlertLink` render as a `Button`; style them like one. They only work
 inside a `ModalStack` (otherwise the tap does nothing).
 
 ### Programmatic presentation & dismissal (bound path)
@@ -201,16 +201,16 @@ Read what is on the stack: `router.modalPath.last?.unwrap(AppDestination.self)`,
 - Top modal only: `@Environment(\.dismiss) private var dismiss` → `dismiss()`.
 - All modals: `@Environment(\.dismissAllModals) private var dismissAllModals` → `dismissAllModals()`.
 - `onDismiss` passed to a link / `ModalPathDestination` runs after that modal is dismissed
-  (swipe, `dismiss()`, alert/dialog action, or path change).
+  (swipe, `dismiss()`, alert action, or path change).
 
-## 7. Alerts and confirmation dialogs
+## 7. Alerts
 
-Alerts and dialogs are entries of the same path (`.alert`, `.confirmationDialog`), so they always
+Alerts are entries of the same path (`.alert`), so they always
 appear on top of the topmost sheet/cover and `dismissAllModals` / the router path control them.
 They are always the last path entry (nothing can be presented on top of them).
 
 Use separate enums and describe each alert completely in **one** `switch`, returning
-`AlertContent` / `ConfirmationDialogContent` (title + `@ViewBuilder` actions + optional message):
+`AlertContent` (title + `@ViewBuilder` actions + optional message):
 
 ```swift
 enum AppAlert: NavigationDestination {
@@ -246,7 +246,6 @@ struct AppAlertDestinations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alertDestination(for: AppAlert.self) { $0.content(dismissAll: dismissAllModals) }
-            .confirmationDialogDestination(for: AppDialog.self) { $0.content() }
     }
 }
 
@@ -255,19 +254,12 @@ extension AlertLink {
         self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
     }
 }
-// same for ConfirmationDialogLink with AppDialog
 
 AlertLink(destination: .deleteItem(name: "Draft"), role: .destructive) { Text("Delete") }
 ```
 
-- `ConfirmationDialogContent("Share", titleVisibility: .visible) { … } message: { … }`.
-- Path changes made inside an alert/dialog action (e.g. `dismissAllModals()` or appending a
+- Path changes made inside an alert action (e.g. `dismissAllModals()` or appending a
   sheet) are applied automatically after the alert's dismiss animation (~0.45 s); no manual delay needed.
-- On regular width (iPad, unfolded devices) and on iPhone since iOS 26, confirmation dialogs render as
-  popovers; the system omits the cancel button there. The popover points at its `ConfirmationDialogLink`.
-  A dialog appended in code points at the whole screen/sheet unless it gets an anchor:
-  `ModalPathDestination(AppDialog.share, type: .confirmationDialog, anchor: "share")` plus
-  `.confirmationDialogAnchor("share")` on the view it belongs to (same ID, on the same screen/sheet).
 
 ## Testing
 
@@ -319,7 +311,7 @@ struct RouterTests {
 | Symptom | Cause / fix |
 |---|---|
 | Empty sheet, console prints `missing sheet destination modifier` | No `modalDestination(for: ThatEnum.self)` on the ModalStack root content. Register every destination enum there. |
-| Alert/dialog doesn't show, console prints `missing alert destination modifier` / `missing confirmation dialog destination modifier` | No `alertDestination(for:)` / `confirmationDialogDestination(for:)` for that enum on the ModalStack root content. |
+| Alert doesn't show, console prints `missing alert destination modifier` | No `alertDestination(for:)` for that enum on the ModalStack root content. |
 | Tapping `SheetLink` / `AlertLink` does nothing | View isn't inside a `ModalStack`. |
 | `SheetLink(destination: .foo)` doesn't compile ("cannot infer contextual base") | Missing convenience initializer for that enum (step 3). |
 | `NavigationLink` inside a modal doesn't push | Modal content isn't wrapped in `NavigationStack` with `.navigationDestination` applied (step 4). |

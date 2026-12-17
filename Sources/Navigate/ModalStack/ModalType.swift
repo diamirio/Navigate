@@ -14,5 +14,4 @@ public enum ModalType {
 	case fullScreen
     #endif
     case alert
-    case confirmationDialog
 }
