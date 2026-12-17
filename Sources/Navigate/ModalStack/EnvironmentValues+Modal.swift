@@ -39,10 +39,11 @@ extension EnvironmentValues {
     var confirmationDialogLinkContext: ConfirmationDialogLinkContext? = nil
 }
 
-/// Lets a `ConfirmationDialogLink` present the dialog it put into the path on its own button.
+/// Lets a confirmation dialog anchor (`confirmationDialogAnchor(_:)`, also used by `ConfirmationDialogLink`)
+/// present the level's dialog on itself.
 ///
-/// Links register their anchor ID while they are on screen. A dialog whose link is on screen is presented
-/// by that link, every other dialog by the level itself. This can't be a preference: links in a toolbar are
+/// Anchors register their ID while they are on screen. A dialog whose anchor is on screen is presented
+/// by that anchor, every other dialog by the level itself. This can't be a preference: anchors in a toolbar are
 /// hosted outside of the level's view hierarchy.
 struct ConfirmationDialogLinkContext {
     /// Marks the link with the given anchor ID as on screen (`true`) or gone (`false`)

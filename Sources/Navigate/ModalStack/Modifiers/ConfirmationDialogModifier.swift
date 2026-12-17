@@ -8,9 +8,8 @@ import SwiftUI
 /// Presents the confirmation dialog at `idx` of the path (if any). Confirmation dialogs are always the last element
 /// of the path, so there is no nested presentation level inside the dialog.
 ///
-/// A dialog presented by a `ConfirmationDialogLink` that is on screen is attached to the link's button.
-/// Every other dialog (e.g. appended to the path in code) is presented here, pointing at its anchor,
-/// see `confirmationDialogAnchor(_:)`.
+/// A dialog whose anchor is on screen (a `ConfirmationDialogLink` or a view marked with `confirmationDialogAnchor(_:)`)
+/// is attached to that view. Every other dialog is presented here, pointing at the whole level.
 struct ConfirmationDialogModifier: ViewModifier {
     let path: [ModalPathDestination]
 
@@ -32,7 +31,7 @@ struct ConfirmationDialogModifier: ViewModifier {
     @State
     private var lastAnchor: AnyHashable?
 
-    /// Anchor IDs of the `ConfirmationDialogLink`s on screen at this level, see `ConfirmationDialogLinkContext`
+    /// Anchor IDs of the anchors (incl. `ConfirmationDialogLink`s) on screen at this level, see `ConfirmationDialogLinkContext`
     @State
     private var linkAnchors = Set<AnyHashable>()
 
@@ -67,7 +66,7 @@ struct ConfirmationDialogModifier: ViewModifier {
         // Without a dialog to present, the one on screen (if any) is being dismissed and keeps its position
         let anchor = dialog.map { $0.item.anchor } ?? lastAnchor
 
-        // A dialog presented by a link that is on screen is attached to the link's button, see `ConfirmationDialogLink`
+        // A dialog whose anchor is on screen is attached to the anchor, see `ConfirmationDialogAnchorModifier`
         let hostedByLink = anchor.map { linkAnchors.contains($0) } ?? false
         let levelIsPresented = Binding {
             dialog != nil && !hostedByLink
@@ -88,24 +87,15 @@ struct ConfirmationDialogModifier: ViewModifier {
 
         content
             .environment(\.confirmationDialogLinkContext, linkContext)
-            .overlayPreferenceValue(ConfirmationDialogAnchorKey.self) { anchors in
-                GeometryReader { proxy in
-                    // Bounds of the dialog's anchor, or of this whole level if it has none (or it isn't on screen)
-                    let bounds = anchor.flatMap { anchors[$0] }.map { proxy[$0] } ?? CGRect(origin: .zero, size: proxy.size)
-                    Color.clear
-                        .frame(width: bounds.width, height: bounds.height)
-                        .confirmationDialog(
-                            dialog?.content.title ?? Text(verbatim: ""),
-                            isPresented: levelIsPresented,
-                            titleVisibility: dialog?.content.titleVisibility ?? .automatic
-                        ) {
-                            dialog?.content.actions
-                        } message: {
-                            dialog?.content.message
-                        }
-                        .position(x: bounds.midX, y: bounds.midY)
-                }
-                .allowsHitTesting(false)
+            // Dialogs without an anchor on screen point at this whole level
+            .confirmationDialog(
+                dialog?.content.title ?? Text(verbatim: ""),
+                isPresented: levelIsPresented,
+                titleVisibility: dialog?.content.titleVisibility ?? .automatic
+            ) {
+                dialog?.content.actions
+            } message: {
+                dialog?.content.message
             }
             .task(id: dialog?.item.presentationID) {
                 if let item = dialog?.item {
