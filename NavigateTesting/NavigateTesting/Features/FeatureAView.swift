@@ -11,6 +11,10 @@ import SwiftUI
 struct FeatureAView: View {
     var body: some View {
         List {
+            NavigationLink(destination: .dialogLab) {
+                Text("Dialog lab")
+            }
+
             NavigationLink(destination: .featureB) {
                 Text("Go to feature B")
             }

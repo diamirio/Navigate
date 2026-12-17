@@ -25,7 +25,7 @@ public struct FullScreenCoverLink<Label: View>: View {
 
     public var body: some View {
         Button {
-            present(destination, .fullScreen, onDismiss)
+            present(destination, .fullScreen, onDismiss, nil)
         } label: {
             label
         }

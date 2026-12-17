@@ -12,14 +12,25 @@ import SwiftUI
 public struct PresentationPathDestination: NavigationDestination {
     public let destination: any NavigationDestination
     public let type: PresentationType
+
+    /// The view a confirmation dialog points at when it is shown as a popover, marked with
+    /// `confirmationDialogAnchor(_:)` (not part of equality). Other presentation types ignore it.
+    public let anchor: AnyHashable?
+
     public let onDismiss: (() -> Void)?
 
     /// Unique per presentation (not part of equality), used to handle each dismissal exactly once
     let presentationID = UUID()
 
-    public init<D: NavigationDestination>(_ destination: D, type: PresentationType, onDismiss: (() -> Void)? = nil) {
+    public init<D: NavigationDestination>(
+        _ destination: D,
+        type: PresentationType,
+        anchor: AnyHashable? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) {
         self.destination = destination
         self.type = type
+        self.anchor = anchor
         self.onDismiss = onDismiss
     }
 

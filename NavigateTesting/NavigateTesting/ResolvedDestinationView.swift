@@ -26,6 +26,8 @@ struct ResolvedDestinationView: View {
             SettingsView()
         case .profile:
             ProfileView()
+        case .dialogLab:
+            DialogLabView()
         }
     }
 }
@@ -49,5 +51,6 @@ extension View {
             }
         }
         .modifier(MyAlertDestinations())
+        .modifier(LabDialogDestinations())
     }
 }

@@ -16,6 +16,10 @@ public struct ConfirmationDialogLink<Label: View>: View {
     @Environment(\.present)
     private var present
 
+    /// The link is the anchor of its dialog, see `confirmationDialogAnchor(_:)`
+    @State
+    private var anchorID = UUID()
+
     public init(
         destination: any NavigationDestination,
         role: ButtonRole? = nil,
@@ -30,9 +34,10 @@ public struct ConfirmationDialogLink<Label: View>: View {
 
     public var body: some View {
         Button(role: role) {
-            present(destination, .confirmationDialog, onDismiss)
+            present(destination, .confirmationDialog, onDismiss, anchorID)
         } label: {
             label
         }
+        .confirmationDialogAnchor(anchorID)
     }
 }

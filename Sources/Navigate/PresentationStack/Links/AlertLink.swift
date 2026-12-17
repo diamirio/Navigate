@@ -30,7 +30,7 @@ public struct AlertLink<Label: View>: View {
 
     public var body: some View {
         Button(role: role) {
-            present(destination, .alert, onDismiss)
+            present(destination, .alert, onDismiss, nil)
         } label: {
             label
         }

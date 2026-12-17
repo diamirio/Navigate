@@ -14,8 +14,15 @@ struct AlertModifier: ViewModifier {
 
     let mapping: PresentationMappingStorage
 
+    /// The alert or confirmation dialog on screen at this level
+    @Binding
+    var presentedDialog: PresentationPathDestination?
+
     @Environment(\.dialogDidDismiss)
     private var dialogDidDismiss
+
+    @Environment(\.canPresentDialog)
+    private var canPresentDialog
 
     private func resolve(_ path: [PresentationPathDestination]) -> (item: PresentationPathDestination, content: AlertContent)? {
         guard path.count > idx && path[idx].type == .alert else { return nil }
@@ -29,12 +36,19 @@ struct AlertModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let renderedPath = path
-        let alert = resolve(renderedPath)
+        // Inside a sheet the rendered path can still be the one from before a dismissal, see `canPresentDialog`
+        let resolved = resolve(renderedPath).flatMap { canPresentDialog($0.item) ? $0 : nil }
+        let alert = presentedDialog.blocks(resolved?.item) ? nil : resolved
 
         let isPresented = Binding {
             alert != nil
         } set: { presented in
-            guard !presented, let item = alert?.item else { return }
+            guard !presented else { return }
+            // The alert on screen, even if the path holds a different item by now
+            guard let item = presentedDialog?.type == .alert ? presentedDialog : alert?.item else { return }
+            if presentedDialog?.presentationID == item.presentationID {
+                presentedDialog = nil
+            }
             dialogDidDismiss(item, idx, renderedPath)
         }
 
@@ -43,6 +57,11 @@ struct AlertModifier: ViewModifier {
                 alert?.content.actions
             } message: {
                 alert?.content.message
+            }
+            .task(id: alert?.item.presentationID) {
+                if let item = alert?.item {
+                    presentedDialog = item
+                }
             }
     }
 }

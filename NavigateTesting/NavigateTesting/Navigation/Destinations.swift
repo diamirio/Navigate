@@ -15,6 +15,7 @@ enum MyDestination: NavigationDestination {
     case featureD
     case settings
     case profile
+    case dialogLab
     
     var id: Self { self }
 }

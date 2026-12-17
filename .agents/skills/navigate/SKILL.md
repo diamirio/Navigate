@@ -265,8 +265,11 @@ AlertLink(destination: .deleteItem(name: "Draft"), role: .destructive) { Text("D
 - `ConfirmationDialogContent("Share", titleVisibility: .visible) { … } message: { … }`.
 - Path changes made inside an alert/dialog action (e.g. `dismissAllPresentations()` or appending a
   sheet) are applied automatically after the alert's dismiss animation (~0.45 s); no manual delay needed.
-- On regular width (iPad, unfolded devices) confirmation dialogs render as popovers anchored to the
-  presenting level's root view, not to the tapped row; the system omits the cancel button there.
+- On regular width (iPad, unfolded devices) and on iPhone since iOS 26, confirmation dialogs render as
+  popovers; the system omits the cancel button there. The popover points at its `ConfirmationDialogLink`.
+  A dialog appended in code points at the whole screen/sheet unless it gets an anchor:
+  `PresentationPathDestination(AppDialog.share, type: .confirmationDialog, anchor: "share")` plus
+  `.confirmationDialogAnchor("share")` on the view it belongs to (same ID, on the same screen/sheet).
 
 ## Testing
 

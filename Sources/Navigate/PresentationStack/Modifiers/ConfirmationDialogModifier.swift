@@ -14,8 +14,19 @@ struct ConfirmationDialogModifier: ViewModifier {
 
     let mapping: PresentationMappingStorage
 
+    /// The alert or confirmation dialog on screen at this level
+    @Binding
+    var presentedDialog: PresentationPathDestination?
+
     @Environment(\.dialogDidDismiss)
     private var dialogDidDismiss
+
+    @Environment(\.canPresentDialog)
+    private var canPresentDialog
+
+    /// The anchor of the last dialog, so the dialog keeps pointing at it while it is dismissed
+    @State
+    private var lastAnchor: AnyHashable?
 
     private func resolve(_ path: [PresentationPathDestination]) -> (item: PresentationPathDestination, content: ConfirmationDialogContent)? {
         guard path.count > idx && path[idx].type == .confirmationDialog else { return nil }
@@ -29,24 +40,50 @@ struct ConfirmationDialogModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let renderedPath = path
-        let dialog = resolve(renderedPath)
+        // Inside a sheet the rendered path can still be the one from before a dismissal, see `canPresentDialog`
+        let resolved = resolve(renderedPath).flatMap { canPresentDialog($0.item) ? $0 : nil }
+        let dialog = presentedDialog.blocks(resolved?.item) ? nil : resolved
 
         let isPresented = Binding {
             dialog != nil
         } set: { presented in
-            guard !presented, let item = dialog?.item else { return }
+            guard !presented else { return }
+            // The dialog on screen, even if the path holds a different item by now
+            guard let item = presentedDialog?.type == .confirmationDialog ? presentedDialog : dialog?.item else { return }
+            if presentedDialog?.presentationID == item.presentationID {
+                presentedDialog = nil
+            }
             dialogDidDismiss(item, idx, renderedPath)
         }
 
+        // Without a dialog to present, the one on screen (if any) is being dismissed and keeps its position
+        let anchor = dialog.map { $0.item.anchor } ?? lastAnchor
+
         content
-            .confirmationDialog(
-                dialog?.content.title ?? Text(verbatim: ""),
-                isPresented: isPresented,
-                titleVisibility: dialog?.content.titleVisibility ?? .automatic
-            ) {
-                dialog?.content.actions
-            } message: {
-                dialog?.content.message
+            .overlayPreferenceValue(ConfirmationDialogAnchorKey.self) { anchors in
+                GeometryReader { proxy in
+                    // Bounds of the dialog's anchor, or of this whole level if it has none (or it isn't on screen)
+                    let bounds = anchor.flatMap { anchors[$0] }.map { proxy[$0] } ?? CGRect(origin: .zero, size: proxy.size)
+                    Color.clear
+                        .frame(width: bounds.width, height: bounds.height)
+                        .confirmationDialog(
+                            dialog?.content.title ?? Text(verbatim: ""),
+                            isPresented: isPresented,
+                            titleVisibility: dialog?.content.titleVisibility ?? .automatic
+                        ) {
+                            dialog?.content.actions
+                        } message: {
+                            dialog?.content.message
+                        }
+                        .position(x: bounds.midX, y: bounds.midY)
+                }
+                .allowsHitTesting(false)
+            }
+            .task(id: dialog?.item.presentationID) {
+                if let item = dialog?.item {
+                    presentedDialog = item
+                    lastAnchor = item.anchor
+                }
             }
     }
 }

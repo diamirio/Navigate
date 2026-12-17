@@ -128,6 +128,18 @@ enum TestAlert: NavigationDestination {
 }
 
 @MainActor
+@Test func confirmationDialogAnchorIsStoredButNotPartOfEquality() {
+    let anchored = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog, anchor: "logout")
+    let plain = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog)
+
+    #expect(anchored.anchor == AnyHashable("logout"))
+    #expect(plain.anchor == nil)
+    #expect(anchored == plain)
+
+    _ = Button("Log out") {}.confirmationDialogAnchor("logout")
+}
+
+@MainActor
 @Test func mappingStorageMergesAndComparesAlertMappings() {
     var value = PresentationMappingStorage()
     var next = PresentationMappingStorage()
@@ -142,4 +154,25 @@ enum TestAlert: NavigationDestination {
     #expect(value.alertMapping[ObjectIdentifier(TestAlert.self)] != nil)
     #expect(value.confirmationDialogMapping[ObjectIdentifier(TestAlert.self)] != nil)
     #expect(value.viewMapping.isEmpty)
+}
+
+@Test func dialogOnScreenBlocksADifferentItemAtItsIndex() {
+    let onScreen = PresentationPathDestination(TestAlert.logout, type: .alert)
+    let replacement = PresentationPathDestination(TestAlert.delete(name: "A"), type: .alert)
+    let sameDestinationNewPresentation = PresentationPathDestination(TestAlert.logout, type: .alert)
+    let dialog = PresentationPathDestination(TestAlert.logout, type: .confirmationDialog)
+    let nothingOnScreen: PresentationPathDestination? = nil
+
+    // Nothing on screen: every item can be presented
+    #expect(!nothingOnScreen.blocks(replacement))
+    #expect(!nothingOnScreen.blocks(nil))
+
+    // The item on screen is still in the path
+    #expect(!Optional(onScreen).blocks(onScreen))
+
+    // Replaced (also by an equal destination or another presentation type) or removed: dismiss the one on screen first
+    #expect(Optional(onScreen).blocks(replacement))
+    #expect(Optional(onScreen).blocks(sameDestinationNewPresentation))
+    #expect(Optional(onScreen).blocks(dialog))
+    #expect(Optional(onScreen).blocks(nil))
 }

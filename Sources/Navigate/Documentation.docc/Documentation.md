@@ -186,6 +186,15 @@ AlertLink(destination: .deleteItem(name: "Feature B"), role: .destructive) {
 path.append(PresentationPathDestination(MyAlert.logout, type: .alert))
 ```
 
+A confirmation dialog shown as a popover (iPad, and iPhone since iOS 26) points at the `ConfirmationDialogLink` that presented it. A dialog you add to the path in code points at the whole screen or sheet, unless you give it an `anchor` and mark the view it belongs to with the same ID:
+
+```swift
+Button("Share") {
+    path.append(PresentationPathDestination(MyDialog.share, type: .confirmationDialog, anchor: "share"))
+}
+.confirmationDialogAnchor("share")
+```
+
 Changes of the path made in an alert or dialog action (e.g. `dismissAllPresentations()` or presenting a sheet) are applied once the alert finished its dismiss animation.
 
 ### Migrating from ModalStack
