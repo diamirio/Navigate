@@ -52,20 +52,24 @@ extension SheetLink {
     /// - Parameters:
     ///   - destination: The `NavigationDestination` to navigate to
     ///   - label: The label for the `NavigationLink`
-    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label) {
-        self.init(destination: destination as any NavigationDestination, label: label)
+    ///   - onDismiss: Called after the sheet is dismissed
+    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, label: label, onDismiss: onDismiss)
     }
 }
 
+#if !os(macOS)
 extension FullScreenCoverLink {
     /// NavigationLink init for `Navigate` framework
     /// - Parameters:
     ///   - destination: The `NavigationDestination` to navigate to
     ///   - label: The label for the `NavigationLink`
-    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label) {
-        self.init(destination: destination as any NavigationDestination, label: label)
+    ///   - onDismiss: Called after the full screen cover is dismissed
+    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, label: label, onDismiss: onDismiss)
     }
 }
+#endif
 ```
 
 ### ModalStack
@@ -253,7 +257,7 @@ List {
         Text("FullScreenCover to feature B")
     }
 
-    AlertLink(destination: .deleteItem(name: "Feature B")) {
+    AlertLink(destination: .deleteItem(name: "Feature B", confirm: Action { }), role: .destructive) {
         Text("Alert")
     }
 }

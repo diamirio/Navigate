@@ -11,12 +11,14 @@ Navigate is a small SwiftUI library that (1) lets you navigate by **values** fro
 and alerts stacked on top of each other**, driven by a bindable path.
 
 Source of truth: `Sources/Navigate/`. Working sample app: [Navigate-Example](https://github.com/diamirio/Navigate-Example) (see
-`MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`, `ResolvedAlert.swift`).
+`MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`, `Navigation/MyAlert.swift`).
 
 ## 1. Add the dependency
 
 Requirements: Swift tools 5.9+, Xcode 16+ (library uses `@Entry`), iOS 16 / macOS 13 / tvOS 16 /
 watchOS 9 / visionOS 1.
+
+NOTE: Alerts are not in tagged release yet. Use feature branch`presentation-stack-alerts` for the time beeing.
 
 ```swift
 // Package.swift
@@ -32,7 +34,8 @@ targets: [
 
 In Xcode: File ▸ Add Package Dependencies… ▸ `https://github.com/diamirio/Navigate`.
 
-Check the latest tag with `git ls-remote --tags https://github.com/diamirio/Navigate` before pinning.
+Check the latest tag with `git ls-remote --tags https://github.com/diamirio/Navigate` — once a tag
+includes Alerts, switch to `from: "<tag>"` instead of the branch pin above.
 
 ## 2. Define destinations
 
@@ -123,7 +126,7 @@ extension View {
                     .appNavigationDestinations()
             }
         }
-        .modifier(AppAlertDestinations())   // alerts (step 7)
+        .appAlertDestinations()               // alerts (step 7)
     }
 }
 ```
@@ -209,43 +212,63 @@ Alerts are entries of the same path (`.alert`), so they always
 appear on top of the topmost sheet/cover and `dismissAllModals` / the router path control them.
 They are always the last path entry (nothing can be presented on top of them).
 
-Use separate enums and describe each alert completely in **one** `switch`, returning
-`AlertContent` (title + `@ViewBuilder` actions + optional message):
+`AlertContent` is a **protocol** (title + `@ViewBuilder` actions + optional message), not a type
+you construct directly — conform one type per alert case, mirroring how destinations resolve to
+views in step 4:
 
 ```swift
 enum AppAlert: NavigationDestination {
-    case deleteItem(name: String)
+    case deleteItem(name: String, confirm: Action)
     case logout
     var id: Self { self }
 }
 
-extension AppAlert {
-    @MainActor
-    func content(dismissAll: @escaping () -> Void) -> AlertContent {
-        switch self {
-        case .deleteItem(let name):
-            AlertContent("Delete \(name)?") {
-                Button("Delete", role: .destructive) { … }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This cannot be undone.")
-            }
-        case .logout:
-            AlertContent("Log out?") {
-                Button("Log out", role: .destructive) { dismissAll() }
-                Button("Cancel", role: .cancel) {}
-            }
-        }
+struct DeleteItemAlert: AlertContent {
+    let name: String
+    let confirm: Action
+
+    var title: Text { Text("Delete \(name)?") }
+
+    @ViewBuilder
+    var actions: some View {
+        Button("Delete", role: .destructive) { confirm.run() }
+        Button("Cancel", role: .cancel) {}
+    }
+
+    @ViewBuilder
+    var message: some View {
+        Text("This cannot be undone.")
     }
 }
 
-/// ViewModifier so actions can use the environment (router, dismissAllModals, …)
-struct AppAlertDestinations: ViewModifier {
+struct LogoutAlert: AlertContent {
+    var title: Text { Text("Log out?") }
+
+    @ViewBuilder
+    var actions: some View { LogoutActions() }
+}
+
+/// `AlertContent` isn't a `View`, so it can't read `@Environment` directly — a small `View`
+/// embedded in `actions` reads values already in Navigate's environment instead.
+private struct LogoutActions: View {
     @Environment(\.dismissAllModals) private var dismissAllModals
 
-    func body(content: Content) -> some View {
-        content
-            .alertDestination(for: AppAlert.self) { $0.content(dismissAll: dismissAllModals) }
+    var body: some View {
+        Button("Log out", role: .destructive) { dismissAllModals() }
+        Button("Cancel", role: .cancel) {}
+    }
+}
+
+extension View {
+    func appAlertDestinations() -> some View {
+        alertDestination(for: AppAlert.self) { alert in
+            switch alert {
+            case .deleteItem(let name, let confirm):
+                DeleteItemAlert(name: name, confirm: confirm)
+            case .logout:
+                LogoutAlert()
+            }
+        }
     }
 }
 
@@ -255,8 +278,13 @@ extension AlertLink {
     }
 }
 
-AlertLink(destination: .deleteItem(name: "Draft"), role: .destructive) { Text("Delete") }
+AlertLink(destination: .deleteItem(name: "Draft", confirm: Action { viewModel.delete() }), role: .destructive) { Text("Delete") }
 ```
+
+Since callbacks either come from the environment (inside each `AlertContent`) or travel with the
+destination (`Action`, see step 2's associated-value rule), register alerts with a plain function
+— no `ViewModifier` is needed just to supply them. Call `appAlertDestinations()` next to
+`appModalDestinations()` on the `ModalStack`'s root content (step 5).
 
 - Path changes made inside an alert action (e.g. `dismissAllModals()` or appending a
   sheet) are applied automatically after the alert's dismiss animation (~0.45 s); no manual delay needed.

@@ -118,8 +118,6 @@ public struct ModalStack<Root: View>: View {
             .environment(\.modalDidDismiss, modalDidDismiss)
             .environment(\.dialogDidDismiss, dialogDidDismiss)
             .environment(\.canPresentDialog, coordinator.canPresentDialog)
-            .onChange(of: path.wrappedValue.map(\.presentationID)) { _ in NSLog("DialogLab NAVDEBUG path -> \(path.wrappedValue.map(\.type))") } // NAVDEBUG
-            .onChange(of: heldPath?.map(\.presentationID)) { _ in NSLog("DialogLab NAVDEBUG heldPath -> \(String(describing: heldPath?.map(\.type)))") } // NAVDEBUG
 	}
 }
 

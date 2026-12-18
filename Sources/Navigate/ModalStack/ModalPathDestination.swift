@@ -1,5 +1,5 @@
 //
-//  AnyNavigationDestination.swift
+//  ModalPathDestination.swift
 //  Navigate
 //
 //  Created by Dominik Arnhof on 12.06.25.
