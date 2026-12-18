@@ -1,22 +1,24 @@
 ---
 name: navigate
-description: Integrate and use the Navigate SwiftUI navigation library (diamirio/Navigate) — NavigationDestination enums, ModalStack for stacked sheets and full-screen covers, SheetLink / FullScreenCoverLink, modalDestination registration, programmatic modal paths, onDismiss and dismissAllModals. Use when adding Navigate to an app or package, defining destinations, presenting or dismissing sheets/covers, wiring a router, testing navigation state, or debugging a modal that shows nothing or won't stack. Triggers on "Navigate", "ModalStack", "SheetLink", "FullScreenCoverLink", "ModalPathDestination", "modalDestination", "NavigationDestination".
+description: Integrate and use the Navigate SwiftUI navigation library (diamirio/Navigate) — NavigationDestination enums, ModalStack for stacked sheets, full-screen covers and alerts, SheetLink / FullScreenCoverLink / AlertLink, modalDestination / alertDestination registration, AlertContent, programmatic modal paths, onDismiss and dismissAllModals. Use when adding Navigate to an app or package, defining destinations, presenting or dismissing sheets/covers/alerts, wiring a router, testing navigation state, or debugging a modal that shows nothing or won't stack. Triggers on "Navigate", "ModalStack", "SheetLink", "FullScreenCoverLink", "AlertLink", "ModalPathDestination", "modalDestination", "alertDestination", "NavigationDestination".
 ---
 
 # Navigate — integration & usage
 
 Navigate is a small SwiftUI library that (1) lets you navigate by **values** from a shared
 `NavigationDestination` enum, so feature modules never import each other, and (2) adds
-`ModalStack`, which works like `NavigationStack` but for **sheets and full-screen covers
-stacked on top of each other**, driven by a bindable path.
+`ModalStack`, which works like `NavigationStack` but for **sheets, full-screen covers
+and alerts stacked on top of each other**, driven by a bindable path.
 
-Source of truth: `Sources/Navigate/`. Working sample app: `NavigateTesting/` (see
-`MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`).
+Source of truth: `Sources/Navigate/`. Working sample app: [Navigate-Example](https://github.com/diamirio/Navigate-Example) (see
+`MainView.swift`, `Router.swift`, `Navigation/Destinations.swift`, `ResolvedDestinationView.swift`, `Navigation/MyAlert.swift`).
 
 ## 1. Add the dependency
 
 Requirements: Swift tools 5.9+, Xcode 16+ (library uses `@Entry`), iOS 16 / macOS 13 / tvOS 16 /
 watchOS 9 / visionOS 1.
+
+NOTE: Alerts are not in tagged release yet. Use feature branch`presentation-stack-alerts` for the time beeing.
 
 ```swift
 // Package.swift
@@ -32,7 +34,8 @@ targets: [
 
 In Xcode: File ▸ Add Package Dependencies… ▸ `https://github.com/diamirio/Navigate`.
 
-Check the latest tag with `git ls-remote --tags https://github.com/diamirio/Navigate` before pinning.
+Check the latest tag with `git ls-remote --tags https://github.com/diamirio/Navigate` — once a tag
+includes Alerts, switch to `from: "<tag>"` instead of the branch pin above.
 
 ## 2. Define destinations
 
@@ -123,6 +126,7 @@ extension View {
                     .appNavigationDestinations()
             }
         }
+        .appAlertDestinations()               // alerts (step 7)
     }
 }
 ```
@@ -148,11 +152,11 @@ struct RootView: View {
 ```
 
 Critical rules:
-- **Register `modalDestination(for:)` on the ModalStack's root content**, not inside presented
+- **Register `modalDestination(for:)` (and `alertDestination(for:)`) on the ModalStack's root content**, not inside presented
   modals. Registrations travel up via a preference key and are only read at the ModalStack
   root; registrations inside a sheet are never seen.
 - Use **one** `ModalStack` near the app root. Every sheet/cover presented through it can present
-  further sheets/covers; nesting is handled internally.
+  further sheets/covers/alerts; nesting is handled internally.
 - `.navigationDestination(for:)` still must be applied inside each `NavigationStack`
   (including the one wrapping each modal, as shown in step 4).
 
@@ -174,7 +178,7 @@ List {
 }
 ```
 
-`SheetLink` / `FullScreenCoverLink` render as a `Button`; style them like one. They only work
+`SheetLink` / `FullScreenCoverLink` / `AlertLink` render as a `Button`; style them like one. They only work
 inside a `ModalStack` (otherwise the tap does nothing).
 
 ### Programmatic presentation & dismissal (bound path)
@@ -189,6 +193,7 @@ Keep the path in a router and mutate it:
 
 router.modalPath.append(ModalPathDestination(AppDestination.settings, type: .sheet))
 router.modalPath.append(ModalPathDestination(AppDestination.home, type: .fullScreen, onDismiss: { … }))
+router.modalPath.append(ModalPathDestination(AppAlert.logout, type: .alert))
 router.modalPath.removeLast()   // dismiss topmost modal
 router.modalPath = []           // dismiss everything (animated cascade)
 ```
@@ -199,7 +204,90 @@ Read what is on the stack: `router.modalPath.last?.unwrap(AppDestination.self)`,
 - Top modal only: `@Environment(\.dismiss) private var dismiss` → `dismiss()`.
 - All modals: `@Environment(\.dismissAllModals) private var dismissAllModals` → `dismissAllModals()`.
 - `onDismiss` passed to a link / `ModalPathDestination` runs after that modal is dismissed
-  (swipe, `dismiss()`, or path change).
+  (swipe, `dismiss()`, alert action, or path change).
+
+## 7. Alerts
+
+Alerts are entries of the same path (`.alert`), so they always
+appear on top of the topmost sheet/cover and `dismissAllModals` / the router path control them.
+They are always the last path entry (nothing can be presented on top of them).
+
+`AlertContent` is a **protocol** (title + `@ViewBuilder` actions + optional message), not a type
+you construct directly — conform one type per alert case, mirroring how destinations resolve to
+views in step 4:
+
+```swift
+enum AppAlert: NavigationDestination {
+    case deleteItem(name: String, confirm: Action)
+    case logout
+    var id: Self { self }
+}
+
+struct DeleteItemAlert: AlertContent {
+    let name: String
+    let confirm: Action
+
+    var title: Text { Text("Delete \(name)?") }
+
+    @ViewBuilder
+    var actions: some View {
+        Button("Delete", role: .destructive) { confirm.run() }
+        Button("Cancel", role: .cancel) {}
+    }
+
+    @ViewBuilder
+    var message: some View {
+        Text("This cannot be undone.")
+    }
+}
+
+struct LogoutAlert: AlertContent {
+    var title: Text { Text("Log out?") }
+
+    @ViewBuilder
+    var actions: some View { LogoutActions() }
+}
+
+/// `AlertContent` isn't a `View`, so it can't read `@Environment` directly — a small `View`
+/// embedded in `actions` reads values already in Navigate's environment instead.
+private struct LogoutActions: View {
+    @Environment(\.dismissAllModals) private var dismissAllModals
+
+    var body: some View {
+        Button("Log out", role: .destructive) { dismissAllModals() }
+        Button("Cancel", role: .cancel) {}
+    }
+}
+
+extension View {
+    func appAlertDestinations() -> some View {
+        alertDestination(for: AppAlert.self) { alert in
+            switch alert {
+            case .deleteItem(let name, let confirm):
+                DeleteItemAlert(name: name, confirm: confirm)
+            case .logout:
+                LogoutAlert()
+            }
+        }
+    }
+}
+
+extension AlertLink {
+    init(destination: AppAlert, role: ButtonRole? = nil, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
+    }
+}
+
+AlertLink(destination: .deleteItem(name: "Draft", confirm: Action { viewModel.delete() }), role: .destructive) { Text("Delete") }
+```
+
+Since callbacks either come from the environment (inside each `AlertContent`) or travel with the
+destination (`Action`, see step 2's associated-value rule), register alerts with a plain function
+— no `ViewModifier` is needed just to supply them. Call `appAlertDestinations()` next to
+`appModalDestinations()` on the `ModalStack`'s root content (step 5).
+
+- Path changes made inside an alert action (e.g. `dismissAllModals()` or appending a
+  sheet) are applied automatically after the alert's dismiss animation (~0.45 s); no manual delay needed.
 
 ## Testing
 
@@ -251,7 +339,8 @@ struct RouterTests {
 | Symptom | Cause / fix |
 |---|---|
 | Empty sheet, console prints `missing sheet destination modifier` | No `modalDestination(for: ThatEnum.self)` on the ModalStack root content. Register every destination enum there. |
-| Tapping `SheetLink` does nothing | View isn't inside a `ModalStack`. |
+| Alert doesn't show, console prints `missing alert destination modifier` | No `alertDestination(for:)` for that enum on the ModalStack root content. |
+| Tapping `SheetLink` / `AlertLink` does nothing | View isn't inside a `ModalStack`. |
 | `SheetLink(destination: .foo)` doesn't compile ("cannot infer contextual base") | Missing convenience initializer for that enum (step 3). |
 | `NavigationLink` inside a modal doesn't push | Modal content isn't wrapped in `NavigationStack` with `.navigationDestination` applied (step 4). |
 | `FullScreenCoverLink` unavailable | Building for macOS — use `SheetLink` or `#if !os(macOS)`. |

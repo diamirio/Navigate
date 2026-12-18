@@ -1,5 +1,5 @@
 //
-//  AnyNavigationDestination.swift
+//  ModalPathDestination.swift
 //  Navigate
 //
 //  Created by Dominik Arnhof on 12.06.25.
@@ -13,7 +13,10 @@ public struct ModalPathDestination: NavigationDestination {
     public let destination: any NavigationDestination
     public let type: ModalType
     public let onDismiss: (() -> Void)?
-    
+
+    /// Unique per presentation (not part of equality), used to handle each dismissal exactly once
+    let presentationID = UUID()
+
     public init<D: NavigationDestination>(_ destination: D, type: ModalType, onDismiss: (() -> Void)? = nil) {
         self.destination = destination
         self.type = type
@@ -40,4 +43,3 @@ public struct ModalPathDestination: NavigationDestination {
         hasher.combine(destination)
     }
 }
-

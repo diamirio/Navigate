@@ -7,9 +7,11 @@
 
 import Foundation
 
+/// The way a `NavigationDestination` is presented in a `ModalStack`
 public enum ModalType {
 	case sheet
     #if !os(macOS)
 	case fullScreen
     #endif
+    case alert
 }

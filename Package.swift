@@ -22,13 +22,11 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "Navigate",
-            exclude: ["../../NavigateTesting"]
+            name: "Navigate"
         ),
         .testTarget(
             name: "NavigateTests",
-            dependencies: ["Navigate"],
-            exclude: ["../../NavigateTesting"]
+            dependencies: ["Navigate"]
         )
     ]
 )

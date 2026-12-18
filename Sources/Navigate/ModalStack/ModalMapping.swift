@@ -11,14 +11,20 @@ struct ModalMappingPreferenceKey: PreferenceKey {
 	static let defaultValue = ModalMappingStorage()
 	
 	static func reduce(value: inout ModalMappingStorage, nextValue: () -> ModalMappingStorage) {
-		value.mapping.merge(nextValue().mapping, uniquingKeysWith: { _, new in new })
+        let next = nextValue()
+        value.viewMapping.merge(next.viewMapping, uniquingKeysWith: { _, new in new })
+        value.alertMapping.merge(next.alertMapping, uniquingKeysWith: { _, new in new })
 	}
 }
 
+/// Mappings from `NavigationDestination` types to their presented content
 struct ModalMappingStorage: Equatable {
-	var mapping: [ObjectIdentifier: @MainActor (ModalPathDestination) -> any View] = [:]
-	
+    /// Sheets and full screen covers
+    var viewMapping: [ObjectIdentifier: @MainActor (ModalPathDestination) -> any View] = [:]
+    var alertMapping: [ObjectIdentifier: @MainActor (ModalPathDestination) -> any AlertContent] = [:]
+
 	static func == (lhs: Self, rhs: Self) -> Bool {
-		lhs.mapping.keys == rhs.mapping.keys
+        lhs.viewMapping.keys == rhs.viewMapping.keys
+            && lhs.alertMapping.keys == rhs.alertMapping.keys
 	}
 }

@@ -2,7 +2,7 @@
 Simple navigation for SwiftUI
 
 ## Overview
-Navigate is a Swift navigation library that enables high-level modularization using `NavigationDestination` protocol. It introduces `ModalStack`, which works exactly like SwiftUI `NavigationStack` and allows you to display multiple **Sheets** and **FullScreenCovers** on top of each other.
+Navigate is a Swift navigation library that enables high-level modularization using `NavigationDestination` protocol. It introduces `ModalStack`, which works exactly like SwiftUI `NavigationStack` and allows you to display multiple **Sheets** and **FullScreenCovers** on top of each other, as well as **Alerts** on top of them.
 
 @Image(source: dismiss-all, alt: "Dismiss all animation with path binding.")
 
@@ -15,8 +15,10 @@ import Navigate
 enum MyDestination: NavigationDestination {
     case featureA
     case featureB
+    case featureC
+    case featureD
     case settings
-    case subSettings
+    case profile
     
     var id: Self { self }
 }
@@ -42,20 +44,24 @@ extension SheetLink {
     /// - Parameters:
     ///   - destination: The `NavigationDestination` to navigate to
     ///   - label: The label for the `NavigationLink`
-    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label) {
-        self.init(destination: destination as any NavigationDestination, label: label)
+    ///   - onDismiss: Called after the sheet is dismissed
+    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, label: label, onDismiss: onDismiss)
     }
 }
 
+#if !os(macOS)
 extension FullScreenCoverLink {
     /// NavigationLink init for `Navigate` framework
     /// - Parameters:
     ///   - destination: The `NavigationDestination` to navigate to
     ///   - label: The label for the `NavigationLink`
-    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label) {
-        self.init(destination: destination as any NavigationDestination, label: label)
+    ///   - onDismiss: Called after the full screen cover is dismissed
+    init(destination: MyDestination, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, label: label, onDismiss: onDismiss)
     }
 }
+#endif
 ```
 
 ### ModalStack
@@ -79,43 +85,47 @@ var body: some View {
 
 #### Register destinations
 
+For better code organization and maintainability, use a dedicated view to handle destination resolution:
+
 ```swift
 import Navigate
+import SwiftUI
 
-// Import your corresponding views if needed
-import FeatureHome 
-import FeatureCard
-import FeatureSettings
+struct ResolvedDestinationView: View {
+    let destination: MyDestination
+    
+    var body: some View {
+        switch destination {
+        case .featureA:
+            FeatureAView()
+        case .featureB:
+            FeatureBView()
+        case .featureC:
+            FeatureCView()
+        case .featureD:
+            FeatureDView()
+        case .settings:
+            SettingsView()
+        case .profile:
+            ProfileView()
+        }
+    }
+}
 
 extension View {
     /// SwiftUI navigation destination convenience
     func myNavigtationDestinations() -> some View {
         self.navigationDestination(for: MyDestination.self) { destination in
-            switch destination {
-            case .featureA:
-                FeatureAView()
-            case .featureB:
-                FeatureBView()
-            ...
-            }
+            ResolvedDestinationView(destination: destination)
         }
     }
     
     /// All ModalDestinations wrapped in NavigationStack to support SwiftUI navigation and toolbar
     func myModalDestinations() -> some View {
         self.modalDestination(for: MyDestination.self) { destination in
-            switch destination {
-            case .featureA:
-                NavigationStack {
-                    FeatureAView()
-                        .myNavigtationDestinations()
-                }
-            case .featureB:
-                NavigationStack {
-                    FeatureBView()
-                        .myNavigtationDestinations()
-                }
-            ...
+            NavigationStack {
+                ResolvedDestinationView(destination: destination)
+                    .myNavigtationDestinations()
             }
         }
     }
@@ -123,8 +133,106 @@ extension View {
 
 ```
 
+### Alerts
+Alerts are part of the `ModalStack` path as well. They are always presented on top of the topmost sheet or full screen cover, and `dismissAllModals` / your path binding control them like any other presentation.
+
+Define them as `NavigationDestination`s. Conform one type per case to `AlertContent` — like `View.body`, `actions` and `message` are view builders. `message` is optional:
+
+```swift
+enum MyAlert: NavigationDestination {
+    case deleteItem(name: String, confirm: Action)
+    case logout
+
+    var id: Self { self }
+}
+
+struct DeleteItemAlert: AlertContent {
+    let name: String
+    let confirm: Action
+
+    var title: Text { Text("Delete \(name)?") }
+
+    @ViewBuilder
+    var actions: some View {
+        Button("Delete", role: .destructive) { confirm.run() }
+        Button("Cancel", role: .cancel) {}
+    }
+
+    @ViewBuilder
+    var message: some View {
+        Text("This cannot be undone.")
+    }
+}
+
+struct LogoutAlert: AlertContent {
+    var title: Text { Text("Log out?") }
+
+    @ViewBuilder
+    var actions: some View {
+        Button("Log out", role: .destructive) { print("Logged out") }
+        Button("Cancel", role: .cancel) {}
+    }
+}
+```
+
+#### Passing an action from the call site
+Some alerts need something only the presenting view knows how to do — e.g. which item to delete. `Action` wraps a closure as an associated value without breaking `Hashable`:
+
+```swift
+public struct Action: Identifiable, Hashable {
+    public let id: UUID
+    public func run()
+}
+```
+
+```swift
+AlertLink(destination: .deleteItem(name: item.name, confirm: Action { viewModel.delete(item) }), role: .destructive) {
+    Text("Delete \(item.name)")
+}
+```
+
+Register alerts next to your other modal destinations:
+
+```swift
+extension View {
+    func myAlertDestinations() -> some View {
+        alertDestination(for: MyAlert.self) { alert in
+            switch alert {
+            case .deleteItem(let name, let confirm):
+                DeleteItemAlert(name: name, confirm: confirm)
+            case .logout:
+                LogoutAlert()
+            }
+        }
+    }
+}
+```
+
+Add a convenience initializer for `AlertLink` too, the same way as for `SheetLink`:
+
+```swift
+extension AlertLink {
+    init(destination: MyAlert, role: ButtonRole? = nil, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
+    }
+}
+```
+
+Present them with `AlertLink` or programmatically:
+
+```swift
+AlertLink(destination: .logout, role: .destructive) {
+    Text("Log out")
+}
+
+path.append(ModalPathDestination(MyAlert.logout, type: .alert))
+```
+
+Changes of the path made in an alert action (e.g. `dismissAllModals()` or presenting a sheet) are applied once the alert finished its dismiss animation.
+
+
 ### Available SwiftUI links
-Use the `NavigationLink`, `SheetLink` and `FullScreenCoverLink`
+Use the `NavigationLink`, `SheetLink`, `FullScreenCoverLink` and `AlertLink`
 
 ```swift
 List {
@@ -138,6 +246,10 @@ List {
 
     FullScreenCoverLink(destination: .featureB) {
         Text("FullScreenCover to feature B")
+    }
+
+    AlertLink(destination: .deleteItem(name: "Feature B", confirm: Action { }), role: .destructive) {
+        Text("Alert")
     }
 }
 ```

@@ -9,30 +9,24 @@ import SwiftUI
 
 #if !os(macOS)
 struct FullScreenCoverModifier: ViewModifier {
-    @Binding
-    var path: [ModalPathDestination]
+    let path: [ModalPathDestination]
     
     let idx: Int
     
     let mapping: ModalMappingStorage
     
-    private func sheetBinding(idx: Int) -> Binding<ModalPathDestination?> {
-        Binding {
-            guard path.count > idx && path[idx].type == .fullScreen else { return nil }
-            return path[idx]
-        } set: { newValue in
-            guard path.count > idx else { return }
-            if let newValue = newValue {
-                path[idx] = newValue
-            } else {
-                path.remove(at: idx)
-            }
-        }
-    }
+    @Environment(\.modalDidDismiss)
+    private var modalDidDismiss
     
     func body(content: Content) -> some View {
-        let itemBinding = sheetBinding(idx: idx)
-        let item = itemBinding.wrappedValue
+        let item: ModalPathDestination? = path.count > idx && path[idx].type == .fullScreen ? path[idx] : nil
+
+        let itemBinding = Binding {
+            item
+        } set: { newValue in
+            guard newValue == nil, let item else { return }
+            modalDidDismiss(item, idx)
+        }
         
         content
             .fullScreenCover(
@@ -41,16 +35,14 @@ struct FullScreenCoverModifier: ViewModifier {
                     item?.onDismiss?()
                 }
             ) { item in
-                if let mapping = mapping.mapping[ObjectIdentifier(type(of: item.destination))] {
+                if let mapping = mapping.viewMapping[ObjectIdentifier(type(of: item.destination))] {
                     AnyView(mapping(item))
-                        .modifier(FullScreenCoverModifier(path: $path, idx: idx + 1, mapping: self.mapping))
-                        .modifier(SheetModifier(path: $path, idx: idx + 1, mapping: self.mapping))
+                        .modifier(ModalLevelModifier(path: path, idx: idx + 1, mapping: self.mapping))
                 } else {
-                    let _ = print("missing sheet destination modifier")
+                    let _ = print("missing full screen cover destination modifier")
                     EmptyView()
                 }
             }
     }
 }
-
 #endif
