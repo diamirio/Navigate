@@ -168,24 +168,15 @@ struct LogoutAlert: AlertContent {
     var title: Text { Text("Log out?") }
 
     @ViewBuilder
-    var actions: some View { LogoutActions() }
-}
-
-private struct LogoutActions: View {
-    @Environment(\.dismissAllModals)
-    private var dismissAllModals
-
-    var body: some View {
-        Button("Log out", role: .destructive) { dismissAllModals() }
+    var actions: some View {
+        Button("Log out", role: .destructive) { print("Logged out") }
         Button("Cancel", role: .cancel) {}
     }
 }
 ```
 
-`AlertContent` itself isn't a `View`, so it can't read `@Environment` directly. Values already in Navigate's environment (like `dismissAllModals`, or your own path binding) don't need to be threaded through the registration closure — a small `View` embedded in `actions`, like `LogoutActions` above, just reads them where it's used.
-
 #### Passing an action from the call site
-Some alerts need something only the presenting view knows how to do — e.g. which item to delete. Since `NavigationDestination` requires `Hashable`, a plain closure can't be an associated value directly. `Action` wraps one so it can be:
+Some alerts need something only the presenting view knows how to do — e.g. which item to delete. `Action` wraps a closure as an associated value without breaking `Hashable`:
 
 ```swift
 public struct Action: Identifiable, Hashable {
@@ -194,15 +185,13 @@ public struct Action: Identifiable, Hashable {
 }
 ```
 
-Two `Action`s are only equal if they're the exact same instance (identity-based), so embedding one doesn't break the destination's `Hashable` conformance. Attach it wherever you construct the destination:
-
 ```swift
 AlertLink(destination: .deleteItem(name: item.name, confirm: Action { viewModel.delete(item) }), role: .destructive) {
     Text("Delete \(item.name)")
 }
 ```
 
-Register alerts next to your other modal destinations. Since callbacks either come from the environment (inside each `AlertContent`) or travel with the destination (`Action`), no `ViewModifier` is needed just to supply them — a plain function is enough:
+Register alerts next to your other modal destinations:
 
 ```swift
 extension View {
@@ -219,7 +208,17 @@ extension View {
 }
 ```
 
-Present them with `AlertLink` (convenience initializers work like the ones for `SheetLink`) or programmatically:
+Add a convenience initializer for `AlertLink` too, the same way as for `SheetLink`:
+
+```swift
+extension AlertLink {
+    init(destination: MyAlert, role: ButtonRole? = nil, @ViewBuilder label: @escaping () -> Label, onDismiss: (() -> Void)? = nil) {
+        self.init(destination: destination as any NavigationDestination, role: role, label: label, onDismiss: onDismiss)
+    }
+}
+```
+
+Present them with `AlertLink` or programmatically:
 
 ```swift
 AlertLink(destination: .logout, role: .destructive) {
